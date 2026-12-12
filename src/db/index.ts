@@ -64,38 +64,49 @@ export function parseDatabaseUrlConfig(rawUrl: string): {
 
 export const createPool = () => {
   if (!global._postgresPool) {
-    const rawDatabaseUrl = (process.env.DATABASE_URL || '').trim();
+    let rawDatabaseUrl = (process.env.DATABASE_URL || '').trim();
+    let host = (process.env.SQL_HOST || '').trim();
+
+    if (host.startsWith('/app/cloudsql/') || host.includes(':')) {
+      // If host is a GCP Cloud SQL unix socket path but not running inside Cloud Run, clear host
+      if (!process.env.K_SERVICE && !process.env.PORT) {
+        host = '';
+      }
+    }
 
     if (rawDatabaseUrl) {
-      const { connectionString, host, sslMode } = parseDatabaseUrlConfig(rawDatabaseUrl);
-      const ssl = resolveSslConfig(host, sslMode);
+      const parsed = parseDatabaseUrlConfig(rawDatabaseUrl);
+      const ssl = resolveSslConfig(parsed.host, parsed.sslMode);
 
       global._postgresPool = new Pool({
-        connectionString,
+        connectionString: parsed.connectionString,
         ...(ssl !== undefined ? { ssl } : {}),
         max: 10,
         connectionTimeoutMillis: 15000,
+        idleTimeoutMillis: 30000,
       });
     } else {
-      const host = (process.env.SQL_HOST || '').trim();
       const rawPort = (process.env.SQL_PORT || '').trim();
-      const parsedPort = rawPort ? Number(rawPort) : undefined;
+      const parsedPort = rawPort ? Number(rawPort) : 5432;
       const ssl = resolveSslConfig(host);
 
       global._postgresPool = new Pool({
-        host: host || undefined,
-        ...(parsedPort && Number.isFinite(parsedPort) ? { port: parsedPort } : {}),
+        ...(host ? { host } : {}),
+        port: parsedPort,
         user: (process.env.SQL_USER || '').trim() || undefined,
         password: process.env.SQL_PASSWORD,
         database: (process.env.SQL_DB_NAME || '').trim() || undefined,
         ...(ssl !== undefined ? { ssl } : {}),
         max: 10,
         connectionTimeoutMillis: 15000,
+        idleTimeoutMillis: 30000,
       });
     }
 
     global._postgresPool.on('error', (err) => {
       console.error('Unexpected error on idle SQL pool client:', err);
+      // Reset pool on fatal connection loss so next request reconnects fresh
+      global._postgresPool = undefined;
     });
   }
   return global._postgresPool;
