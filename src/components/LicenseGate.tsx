@@ -726,6 +726,10 @@ export const LicenseGate: React.FC<LicenseGateProps> = ({
         </div>
       </main>
 
+      <footer className="py-4 px-6 text-center text-xs text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-slate-900/50">
+        <p>© {new Date().getFullYear()} SmartRelevéScan — Tous droits réservés.</p>
+      </footer>
+
       <GuideVideoModal
         isOpen={isVideoModalOpen}
         lang={lang}

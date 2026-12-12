@@ -804,6 +804,81 @@ export const VendorLicenseModal: React.FC<VendorLicenseModalProps> = ({
                 </form>
               )}
 
+              {/* Vendor Statistics Dashboard */}
+              {(() => {
+                const totalLicenses = licenses.length;
+                const activeLicenses = licenses.filter((l) => l.status === 'active').length;
+                const pendingOrders = orders.filter((o) => o.status === 'pending').length;
+                const boundCount = licenses.filter(
+                  (l) => l.status === 'active' && ((l.boundDevices && l.boundDevices.length > 0) || l.boundDeviceId)
+                ).length;
+                const estimatedRevenue = activeLicenses * 1000;
+
+                return (
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-3 space-y-1">
+                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        {isAr ? 'إجمالي الرخص' : 'Total licences'}
+                      </div>
+                      <div className="text-lg font-bold text-slate-900 dark:text-white">
+                        {totalLicenses}
+                      </div>
+                      <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
+                        {activeLicenses} {isAr ? 'نشطة' : 'actives'}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-3 space-y-1">
+                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        {isAr ? 'الأجهزة المربوطة' : 'Appareils liés'}
+                      </div>
+                      <div className="text-lg font-bold text-teal-700 dark:text-teal-300">
+                        {boundCount}
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                        {isAr ? 'جهاز واحد لكل رخصة' : '1 appareil / lic.'}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-3 space-y-1">
+                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        {isAr ? 'طلبات قيد الانتظار' : 'En attente'}
+                      </div>
+                      <div className="text-lg font-bold text-amber-600 dark:text-amber-400">
+                        {pendingOrders}
+                      </div>
+                      <div className="text-[10px] text-amber-700 dark:text-amber-300 font-medium">
+                        {pendingOrders > 0 ? (isAr ? 'تتطلب مراجعة' : 'À valider') : (isAr ? 'لا توجد' : 'Aucune')}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/60 dark:bg-red-950/30 p-3 space-y-1">
+                      <div className="text-[11px] font-medium text-red-700 dark:text-red-300">
+                        {isAr ? 'رخص ملغاة / مشبوهة' : 'Révoquées / Suspectes'}
+                      </div>
+                      <div className="text-lg font-bold text-red-600 dark:text-red-400">
+                        {licenses.filter((l) => l.status === 'revoked').length}
+                      </div>
+                      <div className="text-[10px] text-red-700 dark:text-red-300 font-medium">
+                        {isAr ? 'محظورة أمنياً' : 'Bloquées'}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/30 p-3 space-y-1 col-span-2 sm:col-span-1">
+                      <div className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
+                        {isAr ? 'الإيرادات التقديرية' : 'Revenu estimé'}
+                      </div>
+                      <div className="text-lg font-bold text-emerald-700 dark:text-emerald-400">
+                        {estimatedRevenue.toLocaleString()} <span className="text-xs font-normal">DA</span>
+                      </div>
+                      <div className="text-[10px] text-emerald-800/80 dark:text-emerald-400/80">
+                        {isAr ? '1000 دج للرخصة' : '1 000 DA / lic.'}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-800/60 px-3.5 py-2.5 text-[11px] text-slate-600 dark:text-slate-300">
                 {isAr
                   ? 'رابط فضاء البائع مخفي عن العملاء. لإعادة فتحه لاحقاً: أضف ?vendor=1 للرابط، أو اضغط Ctrl+Shift+V، أو انقر 5 مرات متتالية على شعار ماسح النقط الذكي.'
