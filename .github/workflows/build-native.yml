@@ -1,0 +1,25 @@
+name: Build Windows EXE & Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'Public backend URL for Android APK (e.g. https://your-app.run.app)'
+        required: true
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install --legacy-peer-deps
+      - run: npm run build
+      - working-directory: packaging/electron
+        run: npm install --legacy-peer-deps && npx electron-builder --win nsis
+      - uses: actions/upload-artifact@v4
+        with:
+          name: relevescan-windows-exe
+          path: release-win/*.exe

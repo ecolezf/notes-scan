@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SmartRelevéScan — Générateur de clés hors ligne</title>
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --text: #0f172a;
+        --muted: #64748b;
+        --border: #e2e8f0;
+        --primary: #3730a3;
+        --primary-hover: #312e81;
+        --emerald: #059669;
+        --emerald-bg: #ecfdf5;
+        --danger: #dc2626;
+        --danger-bg: #fef2f2;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #020617;
+          --card: #0f172a;
+          --text: #f1f5f9;
+          --muted: #94a3b8;
+          --border: #1e293b;
+          --primary: #4f46e5;
+          --primary-hover: #4338ca;
+          --emerald-bg: #022c22;
+          --danger-bg: #450a0a;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+      }
+      .wrap {
+        max-width: 780px;
+        margin: 0 auto;
+        padding: 20px 16px 48px;
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 20px;
+      }
+      .title {
+        font-size: 20px;
+        font-weight: 700;
+        margin: 0;
+      }
+      .subtitle {
+        font-size: 13px;
+        color: var(--muted);
+        margin: 4px 0 0;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: var(--emerald-bg);
+        color: var(--emerald);
+        white-space: nowrap;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 18px;
+        margin-bottom: 16px;
+      }
+      .card h2 {
+        margin: 0 0 8px;
+        font-size: 15px;
+      }
+      .card p {
+        margin: 0 0 12px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      label {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 5px;
+      }
+      input,
+      textarea,
+      select {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--text);
+        font-size: 13px;
+        font-family: inherit;
+      }
+      textarea,
+      code.mono,
+      input.mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+      @media (min-width: 600px) {
+        .row.two {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      button {
+        border: 0;
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .btn-primary {
+        background: var(--primary);
+        color: #fff;
+      }
+      .btn-primary:hover {
+        background: var(--primary-hover);
+      }
+      .btn-secondary {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text);
+      }
+      .btn-emerald {
+        background: var(--emerald);
+        color: #fff;
+      }
+      .output-box {
+        margin-top: 14px;
+        padding: 12px;
+        border-radius: 10px;
+        border: 1px solid var(--emerald);
+        background: var(--emerald-bg);
+      }
+      .err-box {
+        margin-top: 12px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--danger-bg);
+        color: var(--danger);
+        font-size: 13px;
+        display: none;
+      }
+      .key-text {
+        width: 100%;
+        word-break: break-all;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px;
+        margin-top: 8px;
+        user-select: all;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="header">
+        <div>
+          <h1 class="title" id="t-title">SmartRelevéScan — Générateur Vendeur Hors Ligne</h1>
+          <p class="subtitle" id="t-sub">
+            Générez des clés liées à un seul appareil sur Windows ou mobile, sans connexion internet.
+          </p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="badge" id="t-badge">100 % Hors ligne</span>
+          <button type="button" class="btn-secondary" id="langToggle">العربية</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 id="t-s1">1. Votre clé maître vendeur (privée / publique)</h2>
+        <p id="t-s1d">
+          Générez votre paire de clés une seule fois (ou importez votre fichier JSON déjà créé).
+          Ne partagez jamais la clé privée : intégrez uniquement la clé publique dans l’application.
+        </p>
+
+        <div class="actions">
+          <button type="button" class="btn-primary" id="btnGenPair">
+            Générer une nouvelle paire de clés
+          </button>
+          <button type="button" class="btn-secondary" id="btnImportFile">
+            Importer fichier JSON
+          </button>
+          <button type="button" class="btn-secondary" id="btnExportFile">
+            Sauvegarder fichier JSON
+          </button>
+          <input type="file" id="fileInput" accept=".json" style="display:none" />
+        </div>
+
+        <div class="row two" style="margin-top:12px;">
+          <div>
+            <label for="privKey" id="t-priv">Clé privée vendeur (à garder secrète)</label>
+            <textarea id="privKey" rows="3" placeholder="Collez ou générez la clé privée..."></textarea>
+          </div>
+          <div>
+            <label for="pubKey" id="t-pub">Clé publique (à copier dans Espace Vendeur / .env)</label>
+            <textarea id="pubKey" rows="3" placeholder="Clé publique correspondante..."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 id="t-s2">2. Générer une clé d’activation pour un appareil</h2>
+        <p id="t-s2d">
+          Saisissez l’Identifiant d’appareil envoyé par votre client (affiché sur son écran d’activation).
+        </p>
+
+        <div class="row">
+          <div>
+            <label for="deviceId" id="t-dev">Identifiant d’appareil du client</label>
+            <input id="deviceId" class="mono" type="text" placeholder="dev_..." />
+          </div>
+        </div>
+
+        <div class="row two" style="margin-top:12px;">
+          <div>
+            <label for="customerName" id="t-cust">Nom du client (optionnel)</label>
+            <input id="customerName" type="text" placeholder="Ex: Prof. Karim / Lycée..." />
+          </div>
+          <div>
+            <label for="days" id="t-days">Durée en jours (vide = illimité)</label>
+            <input id="days" type="number" min="1" max="3650" placeholder="Illimité" />
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn-emerald" id="btnSign">
+            Générer la clé hors ligne
+          </button>
+        </div>
+
+        <div id="errBox" class="err-box"></div>
+
+        <div id="outBox" class="output-box" style="display:none;">
+          <strong id="t-ready">Clé d’activation unique générée (prête à envoyer au client) :</strong>
+          <div id="outKey" class="key-text"></div>
+          <div class="actions">
+            <button type="button" class="btn-primary" id="btnCopyKey">Copier la clé</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const STORAGE_PRIV = 'relevescan_offline_keygen_priv';
+      const STORAGE_PUB = 'relevescan_offline_keygen_pub';
+
+      function bytesToB64Url(bytes) {
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function b64UrlToBytes(str) {
+        const norm = str.replace(/-/g, '+').replace(/_/g, '/');
+        const pad = (4 - (norm.length % 4)) % 4;
+        const bin = atob(norm + '='.repeat(pad));
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      }
+
+      async function deviceHash(deviceId) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(deviceId.trim()));
+        return bytesToB64Url(new Uint8Array(buf).slice(0, 12));
+      }
+
+      const privEl = document.getElementById('privKey');
+      const pubEl = document.getElementById('pubKey');
+      const errBox = document.getElementById('errBox');
+      const outBox = document.getElementById('outBox');
+      const outKey = document.getElementById('outKey');
+
+      try {
+        privEl.value = localStorage.getItem(STORAGE_PRIV) || '';
+        pubEl.value = localStorage.getItem(STORAGE_PUB) || '';
+      } catch {}
+
+      function saveLocal() {
+        try {
+          localStorage.setItem(STORAGE_PRIV, privEl.value.trim());
+          localStorage.setItem(STORAGE_PUB, pubEl.value.trim());
+        } catch {}
+      }
+
+      privEl.addEventListener('input', saveLocal);
+      pubEl.addEventListener('input', saveLocal);
+
+      function showErr(msg) {
+        errBox.textContent = msg;
+        errBox.style.display = 'block';
+      }
+      function clearErr() {
+        errBox.style.display = 'none';
+      }
+
+      document.getElementById('btnGenPair').addEventListener('click', async () => {
+        clearErr();
+        const pair = await crypto.subtle.generateKey(
+          { name: 'ECDSA', namedCurve: 'P-256' },
+          true,
+          ['sign', 'verify']
+        );
+        const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
+        const spki = new Uint8Array(await crypto.subtle.exportKey('spki', pair.publicKey));
+        privEl.value = bytesToB64Url(pkcs8);
+        pubEl.value = bytesToB64Url(spki);
+        saveLocal();
+      });
+
+      document.getElementById('btnExportFile').addEventListener('click', () => {
+        clearErr();
+        if (!privEl.value.trim()) {
+          showErr('Aucune clé privée à sauvegarder.');
+          return;
+        }
+        const blob = new Blob(
+          [
+            JSON.stringify(
+              {
+                app: 'ReleveScan',
+                privateKeyPkcs8B64: privEl.value.trim(),
+                publicKeySpkiB64: pubEl.value.trim(),
+                exportedAt: new Date().toISOString(),
+              },
+              null,
+              2
+            ),
+          ],
+          { type: 'application/json' }
+        );
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'relevescan-vendor-key.json';
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      const fileInput = document.getElementById('fileInput');
+      document.getElementById('btnImportFile').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', async (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        try {
+          const parsed = JSON.parse(await f.text());
+          if (parsed.privateKeyPkcs8B64) privEl.value = parsed.privateKeyPkcs8B64;
+          if (parsed.publicKeySpkiB64) pubEl.value = parsed.publicKeySpkiB64;
+          saveLocal();
+          clearErr();
+        } catch {
+          showErr('Fichier JSON invalide.');
+        }
+      });
+
+      document.getElementById('btnSign').addEventListener('click', async () => {
+        clearErr();
+        outBox.style.display = 'none';
+        const privB64 = privEl.value.trim();
+        const deviceId = document.getElementById('deviceId').value.trim();
+        const cust = document.getElementById('customerName').value.trim();
+        const daysRaw = document.getElementById('days').value.trim();
+
+        if (!privB64) return showErr('Veuillez générer ou importer votre clé privée vendeur.');
+        if (!deviceId || deviceId.length < 8)
+          return showErr('Veuillez saisir un identifiant d’appareil valide.');
+
+        try {
+          const key = await crypto.subtle.importKey(
+            'pkcs8',
+            b64UrlToBytes(privB64),
+            { name: 'ECDSA', namedCurve: 'P-256' },
+            false,
+            ['sign']
+          );
+          const nowSec = Math.floor(Date.now() / 1000);
+          const d = await deviceHash(deviceId);
+          const rnd = new Uint8Array(4);
+          crypto.getRandomValues(rnd);
+          const n = Array.from(rnd, (b) => b.toString(16).padStart(2, '0')).join('');
+          const payload = { v: 2, d, iat: nowSec, n };
+          if (cust) payload.c = cust.slice(0, 40);
+          if (daysRaw && Number(daysRaw) > 0) {
+            payload.exp = nowSec + Math.round(Number(daysRaw)) * 86400;
+          }
+          const payloadB64 = bytesToB64Url(new TextEncoder().encode(JSON.stringify(payload)));
+          const sig = await crypto.subtle.sign(
+            { name: 'ECDSA', hash: 'SHA-256' },
+            key,
+            new TextEncoder().encode(payloadB64)
+          );
+          outKey.textContent = 'RS2-' + payloadB64 + '.' + bytesToB64Url(new Uint8Array(sig));
+          outBox.style.display = 'block';
+        } catch (err) {
+          showErr('Erreur de signature : vérifiez votre clé privée.');
+        }
+      });
+
+      document.getElementById('btnCopyKey').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(outKey.textContent);
+        } catch {}
+      });
+
+      let lang = 'fr';
+      document.getElementById('langToggle').addEventListener('click', () => {
+        lang = lang === 'fr' ? 'ar' : 'fr';
+        document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+        document.getElementById('langToggle').textContent = lang === 'ar' ? 'FR' : 'العربية';
+        document.getElementById('t-title').textContent =
+          lang === 'ar'
+            ? 'ماسح النقط الذكي (SmartRelevéScan) — مولد مفاتيح التفعيل بدون إنترنت'
+            : 'SmartRelevéScan — Générateur Vendeur Hors Ligne';
+        document.getElementById('t-sub').textContent =
+          lang === 'ar'
+            ? 'أنشئ مفاتيح مخصصة لكل جهاز مباشرة من هاتفك أو حاسوبك بدون الحاجة إلى إنترنت.'
+            : 'Générez des clés liées à un seul appareil sur Windows ou mobile, sans connexion internet.';
+        document.getElementById('t-badge').textContent =
+          lang === 'ar' ? '100 % بدون إنترنت' : '100 % Hors ligne';
+        document.getElementById('t-s1').textContent =
+          lang === 'ar' ? '1. مفتاحك السري والمفتاح العمومي' : '1. Votre clé maître vendeur (privée / publique)';
+        document.getElementById('t-s2').textContent =
+          lang === 'ar' ? '2. توليد مفتاح لجهاز العميل' : '2. Générer une clé d’activation pour un appareil';
+        document.getElementById('btnGenPair').textContent =
+          lang === 'ar' ? 'توليد زوج مفاتيح جديد' : 'Générer une nouvelle paire de clés';
+        document.getElementById('btnImportFile').textContent =
+          lang === 'ar' ? 'استيراد ملف JSON' : 'Importer fichier JSON';
+        document.getElementById('btnExportFile').textContent =
+          lang === 'ar' ? 'حفظ ملف JSON' : 'Sauvegarder fichier JSON';
+        document.getElementById('btnSign').textContent =
+          lang === 'ar' ? 'إنشاء المفتاح بدون إنترنت' : 'Générer la clé hors ligne';
+        document.getElementById('btnCopyKey').textContent =
+          lang === 'ar' ? 'نسخ المفتاح' : 'Copier la clé';
+      });
+    </script>
+  </body>
+</html>

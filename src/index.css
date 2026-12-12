@@ -1,0 +1,75 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", "Cairo", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Tajawal", "Cairo", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color-scheme: light;
+  }
+
+  html[lang="ar"],
+  html[dir="rtl"] {
+    --font-display: "Cairo", "Tajawal", ui-sans-serif, system-ui, sans-serif;
+    --font-sans: "Tajawal", "Cairo", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans);
+  }
+
+  body, button, input, select, textarea {
+    font-family: inherit;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Force password toggle button to always remain anchored to the physical right */
+.password-input-group,
+[dir="rtl"] .password-input-group,
+html[dir="rtl"] .password-input-group {
+  position: relative !important;
+  direction: ltr !important;
+  width: 100% !important;
+}
+
+.password-input-group input,
+[dir="rtl"] .password-input-group input,
+html[dir="rtl"] .password-input-group input {
+  direction: ltr !important;
+  text-align: left !important;
+  width: 100% !important;
+  padding-left: 0.875rem !important;
+  padding-right: 2.75rem !important;
+}
+
+.password-input-group .password-toggle-btn,
+[dir="rtl"] .password-input-group .password-toggle-btn,
+html[dir="rtl"] .password-input-group .password-toggle-btn {
+  position: absolute !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  right: 0 !important;
+  left: auto !important;
+  width: 2.75rem !important;
+  height: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  z-index: 10 !important;
+}
+

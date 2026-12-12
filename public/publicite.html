@@ -1,0 +1,1614 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SmartRelevéScan / ماسح النقط الذكي — Publicité (FR / EN / AR)</title>
+    <meta
+      name="description"
+      content="Présentation promotionnelle (FR / EN / AR) de l'application SmartRelevéScan : numérisez vos relevés de notes manuscrits vers Excel en quelques secondes."
+    />
+    <link
+      rel="icon"
+      type="image/jpeg"
+      href="/src/assets/images/smartrelevescan_algeria_icon_1796305751319.jpg"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script src="/vendor/html2canvas.min.js"></script>
+    <script src="/vendor/jspdf.umd.min.js"></script>
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --surface-soft: #f1f5f9;
+        --border: #e2e8f0;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #3730a3;
+        --accent-hover: #312e81;
+        --accent-soft: #eef2ff;
+        --accent-border: #c7d2fe;
+        --emerald: #047857;
+        --emerald-soft: #ecfdf5;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(circle at top left, rgba(79, 70, 229, 0.08), transparent 38%),
+          radial-gradient(circle at bottom right, rgba(55, 48, 163, 0.07), transparent 42%),
+          var(--bg);
+        color: var(--text);
+        font-family: 'IBM Plex Sans', 'Cairo', system-ui, -apple-system, sans-serif;
+        line-height: 1.6;
+        padding: 20px 16px 44px;
+      }
+
+      .container {
+        max-width: 1080px;
+        margin: 0 auto;
+      }
+
+      /* Top toolbar */
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 20px;
+      }
+
+      .brand-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        color: var(--text);
+        font-family: 'Outfit', 'Cairo', sans-serif;
+        font-weight: 700;
+        font-size: 1.05rem;
+      }
+
+      .brand-link img {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        object-fit: cover;
+        border: 1px solid var(--accent-border);
+      }
+
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .lang-switch {
+        display: inline-flex;
+        padding: 3px;
+        border-radius: 10px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+      }
+
+      .lang-switch button {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font-family: inherit;
+        font-size: 0.8rem;
+        font-weight: 600;
+        padding: 7px 12px;
+        border-radius: 7px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+
+      .lang-switch button.active {
+        background: var(--accent);
+        color: #ffffff;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border-radius: 10px;
+        padding: 9px 14px;
+        font-family: inherit;
+        font-size: 0.82rem;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        transition: all 0.15s ease;
+      }
+
+      .btn:hover {
+        background: var(--surface-soft);
+      }
+
+      .btn-primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #ffffff;
+      }
+
+      .btn-primary:hover {
+        background: var(--accent-hover);
+      }
+
+      /* Visual Hero Banner */
+      .hero-banner {
+        position: relative;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        overflow: hidden;
+        margin-bottom: 22px;
+        box-shadow: 0 14px 36px -20px rgba(15, 23, 42, 0.22);
+      }
+
+      .hero-media {
+        position: relative;
+        aspect-ratio: 16 / 7;
+        min-height: 220px;
+        max-height: 360px;
+        width: 100%;
+        overflow: hidden;
+        background: #e2e8f0;
+      }
+
+      .hero-media img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center 42%;
+        display: block;
+      }
+
+      .hero-overlay {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          to top,
+          rgba(15, 23, 42, 0.84) 0%,
+          rgba(15, 23, 42, 0.35) 52%,
+          rgba(15, 23, 42, 0.08) 100%
+        );
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        padding: 22px 26px;
+        color: #ffffff;
+      }
+
+      .hero-badges {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .hero-pill-fr,
+      .hero-pill-en,
+      .hero-pill-ar {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 13px;
+        border-radius: 10px;
+        background: rgba(15, 23, 42, 0.68);
+        backdrop-filter: blur(8px);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        font-size: 0.85rem;
+        font-weight: 600;
+      }
+
+      .hero-pill-ar {
+        font-family: 'Cairo', sans-serif;
+      }
+
+      /* Main Promo Grid */
+      .promo-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 780px);
+        justify-content: center;
+        gap: 20px;
+      }
+
+      .promo-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        padding: 26px;
+        box-shadow: 0 12px 30px -18px rgba(15, 23, 42, 0.18);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 20px;
+      }
+
+      .promo-card[dir='rtl'] {
+        font-family: 'Cairo', 'IBM Plex Sans', sans-serif;
+      }
+
+      .promo-card[dir='ltr'] h1,
+      .promo-card[dir='ltr'] h2 {
+        font-family: 'Outfit', sans-serif;
+      }
+
+      .promo-card[dir='rtl'] h1,
+      .promo-card[dir='rtl'] h2 {
+        font-family: 'Cairo', sans-serif;
+      }
+
+      .card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .eyebrow {
+        display: inline-block;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--accent);
+        background: var(--accent-soft);
+        border: 1px solid var(--accent-border);
+        padding: 4px 10px;
+        border-radius: 8px;
+      }
+
+      .promo-card[dir='rtl'] .eyebrow {
+        letter-spacing: 0;
+        text-transform: none;
+        font-size: 0.78rem;
+      }
+
+      .mini-logo {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        object-fit: cover;
+        border: 1px solid var(--accent-border);
+        flex-shrink: 0;
+      }
+
+      .headline {
+        margin: 12px 0 8px;
+        font-size: 1.48rem;
+        line-height: 1.26;
+        font-weight: 800;
+        color: var(--text);
+      }
+
+      .lead {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.94rem;
+      }
+
+      .features {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: grid;
+        gap: 10px;
+      }
+
+      .features li {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 10px 12px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        font-size: 0.89rem;
+      }
+
+      .check {
+        width: 20px;
+        height: 20px;
+        border-radius: 6px;
+        background: var(--emerald-soft);
+        color: var(--emerald);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 0.78rem;
+        flex-shrink: 0;
+        margin-top: 2px;
+      }
+
+      .cta-box {
+        background: linear-gradient(135deg, #312e81, #4338ca);
+        color: #ffffff;
+        border-radius: 14px;
+        padding: 16px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .cta-title {
+        font-weight: 700;
+        font-size: 0.96rem;
+        margin: 0;
+      }
+
+      .cta-sub {
+        margin: 0;
+        font-size: 0.82rem;
+        color: rgba(255, 255, 255, 0.85);
+      }
+
+      .cta-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .cta-btn-light {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 8px 14px;
+        border-radius: 9px;
+        background: #ffffff;
+        color: var(--accent);
+        font-weight: 700;
+        font-size: 0.82rem;
+        text-decoration: none;
+        border: 0;
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .cta-btn-outline {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 8px 13px;
+        border-radius: 9px;
+        background: rgba(255, 255, 255, 0.14);
+        color: #ffffff;
+        font-weight: 600;
+        font-size: 0.82rem;
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .cta-btn-outline:hover {
+        background: rgba(255, 255, 255, 0.22);
+      }
+
+      /* Visual Workflow Gallery */
+      .gallery-section {
+        margin-top: 22px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        padding: 22px 24px;
+      }
+
+      .gallery-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+
+      .gallery-header h2 {
+        margin: 0;
+        font-family: 'Outfit', 'Cairo', sans-serif;
+        font-size: 1.08rem;
+      }
+
+      .gallery-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .gallery-card {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .gallery-thumb {
+        aspect-ratio: 16 / 10;
+        width: 100%;
+        overflow: hidden;
+        background: #e2e8f0;
+      }
+
+      .gallery-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .gallery-body {
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .step-tag {
+        display: inline-block;
+        align-self: flex-start;
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: var(--accent);
+        background: var(--accent-soft);
+        border: 1px solid var(--accent-border);
+        border-radius: 6px;
+        padding: 2px 8px;
+      }
+
+      .gallery-title-fr,
+      .gallery-title-en {
+        margin: 0;
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: var(--text);
+      }
+
+      .gallery-title-ar {
+        margin: 0;
+        font-family: 'Cairo', sans-serif;
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: var(--accent);
+        direction: rtl;
+        text-align: right;
+      }
+
+      .gallery-desc-fr,
+      .gallery-desc-en {
+        margin: 0;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      .gallery-desc-ar {
+        margin: 0;
+        font-family: 'Cairo', sans-serif;
+        font-size: 0.8rem;
+        color: var(--muted);
+        direction: rtl;
+        text-align: right;
+      }
+
+      /* Ready-to-share message block */
+      .share-block {
+        margin-top: 22px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 22px 24px;
+      }
+
+      .share-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+
+      .share-header h2 {
+        margin: 0;
+        font-family: 'Outfit', 'Cairo', sans-serif;
+        font-size: 1.05rem;
+      }
+
+      .copy-status {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--emerald);
+        min-height: 1.2em;
+      }
+
+      .share-cols {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .share-box {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px 16px;
+        font-size: 0.86rem;
+        white-space: pre-line;
+        color: var(--text);
+      }
+
+      .page-footer {
+        margin-top: 24px;
+        text-align: center;
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      @media (max-width: 900px) {
+        .promo-grid,
+        .share-cols,
+        .gallery-grid {
+          grid-template-columns: 1fr;
+        }
+        .hero-media {
+          aspect-ratio: 16 / 9;
+        }
+      }
+
+      /* Multi-format export dropdown */
+      .export-dropdown {
+        position: relative;
+        display: inline-block;
+      }
+
+      .export-menu {
+        position: absolute;
+        top: calc(100% + 6px);
+        right: 0;
+        min-width: 260px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
+        padding: 6px;
+        z-index: 200;
+        display: none;
+      }
+
+      .export-menu.show {
+        display: block;
+      }
+
+      .export-item {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 12px;
+        border-radius: 8px;
+        background: transparent;
+        border: 0;
+        color: var(--text);
+        text-align: left;
+        font-family: inherit;
+        font-size: 0.82rem;
+        cursor: pointer;
+        text-decoration: none;
+        transition: background 0.15s ease;
+      }
+
+      .export-item:hover,
+      .export-item:focus {
+        background: var(--surface-soft);
+      }
+
+      .export-icon {
+        font-size: 1.15rem;
+        flex-shrink: 0;
+        line-height: 1;
+      }
+
+      .export-item-content {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.25;
+      }
+
+      .export-item-title {
+        font-weight: 600;
+        font-size: 0.82rem;
+        color: var(--text);
+      }
+
+      .export-item-subtitle {
+        font-size: 0.7rem;
+        color: var(--muted);
+      }
+
+      .export-toast {
+        position: fixed;
+        bottom: 24px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #0f172a;
+        color: #ffffff;
+        padding: 10px 20px;
+        border-radius: 9999px;
+        font-size: 0.85rem;
+        font-weight: 500;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        pointer-events: none;
+        transition: all 0.2s ease;
+      }
+
+      .export-toast.hidden {
+        display: none !important;
+      }
+
+      .export-spinner {
+        width: 14px;
+        height: 14px;
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        border-top-color: #ffffff;
+        border-radius: 50%;
+        animation: spin-export 0.8s linear infinite;
+      }
+
+      @keyframes spin-export {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @media print {
+        body {
+          background: #ffffff;
+          padding: 0;
+        }
+        .toolbar,
+        .share-block,
+        .cta-actions,
+        .export-toast {
+          display: none !important;
+        }
+        .promo-card,
+        .hero-banner,
+        .gallery-section {
+          box-shadow: none;
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header class="toolbar">
+        <a class="brand-link" href="/">
+          <img
+            src="/src/assets/images/smartrelevescan_algeria_icon_1796305751319.jpg"
+            alt="SmartRelevéScan"
+            referrerpolicy="no-referrer"
+          />
+          <span>SmartRelevéScan · ماسح النقط الذكي</span>
+        </a>
+
+        <div class="controls">
+          <div class="lang-switch" role="group" aria-label="Langue / Language / اللغة">
+            <button type="button" data-mode="fr" class="active">Français</button>
+            <button type="button" data-mode="en">English</button>
+            <button type="button" data-mode="ar">العربية</button>
+          </div>
+
+          <!-- Multi-format export dropdown -->
+          <div class="export-dropdown" id="exportDropdown">
+            <button
+              type="button"
+              class="btn"
+              id="exportMenuBtn"
+              aria-haspopup="true"
+              aria-expanded="false"
+              title="Télécharger l'affiche dans divers formats"
+            >
+              <span id="exportBtnLabel">📥 Télécharger</span>
+              <span style="font-size: 0.65rem">▼</span>
+            </button>
+            <div class="export-menu" id="exportMenu" role="menu">
+              <button type="button" class="export-item" id="exportPngBtn" role="menuitem">
+                <span class="export-icon">📸</span>
+                <div class="export-item-content">
+                  <span class="export-item-title" id="itemTitlePng">Image PNG (.png)</span>
+                  <span class="export-item-subtitle" id="itemSubPng">Haute qualité pour affichage</span>
+                </div>
+              </button>
+              <button type="button" class="export-item" id="exportPdfBtn" role="menuitem">
+                <span class="export-icon">📄</span>
+                <div class="export-item-content">
+                  <span class="export-item-title" id="itemTitlePdf">Document PDF (.pdf)</span>
+                  <span class="export-item-subtitle" id="itemSubPdf">Affiche vectorielle pour impression</span>
+                </div>
+              </button>
+              <button type="button" class="export-item" id="exportTxtBtn" role="menuitem">
+                <span class="export-icon">📝</span>
+                <div class="export-item-content">
+                  <span class="export-item-title" id="itemTitleTxt">Texte (.txt)</span>
+                  <span class="export-item-subtitle" id="itemSubTxt">WhatsApp & réseaux sociaux</span>
+                </div>
+              </button>
+              <a
+                href="/publicite.html"
+                download="publicite-smartrelevescan.html"
+                class="export-item"
+                id="exportHtmlBtn"
+                role="menuitem"
+              >
+                <span class="export-icon">🌐</span>
+                <div class="export-item-content">
+                  <span class="export-item-title" id="itemTitleHtml">Page Web (.html)</span>
+                  <span class="export-item-subtitle" id="itemSubHtml">Fichier autonome hors-ligne</span>
+                </div>
+              </a>
+            </div>
+          </div>
+
+          <button type="button" class="btn" id="printBtn">
+            <span id="printBtnLabel">Imprimer / PDF</span>
+          </button>
+          <a class="btn btn-primary" id="openAppBtn" href="/">
+            <span id="openAppBtnLabel">Ouvrir l'application</span>
+          </a>
+        </div>
+      </header>
+
+      <!-- Visual Hero Banner -->
+      <section class="hero-banner" aria-label="Aperçu visuel de SmartRelevéScan">
+        <div class="hero-media">
+          <img
+            src="/src/assets/images/promo_hero_banner_1796054198975.jpg"
+            alt="Numérisation d'un relevé de notes manuscrit par smartphone vers un tableau Excel"
+            referrerpolicy="no-referrer"
+          />
+          <div class="hero-overlay">
+            <div class="hero-badges">
+              <div class="hero-pill-fr" data-lang-block="fr">
+                <span>📸 Scan photo → ✅ Tableau vérifié → 📊 Excel (.xlsx)</span>
+              </div>
+              <div class="hero-pill-en" data-lang-block="en">
+                <span>📸 Photo Scan → ✅ Verified Table → 📊 Excel (.xlsx)</span>
+              </div>
+              <div class="hero-pill-ar" dir="rtl" data-lang-block="ar">
+                <span>📸 تصوير الورقة ← ✅ مراجعة النقاط ← 📊 ملف Excel</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <main class="promo-grid" id="promoGrid">
+        <!-- Version Française -->
+        <article class="promo-card" id="cardFr" lang="fr" dir="ltr">
+          <div>
+            <div class="card-top">
+              <span class="eyebrow">Publicité · Version Française</span>
+              <img
+                class="mini-logo"
+                src="/src/assets/images/smartrelevescan_algeria_icon_1796305751319.jpg"
+                alt="SmartRelevéScan"
+                referrerpolicy="no-referrer"
+              />
+            </div>
+
+            <h1 class="headline">
+              SmartRelevéScan : Transformez vos relevés de notes papier en fichier Excel en quelques secondes !
+            </h1>
+            <p class="lead">
+              Fini la saisie manuelle fastidieuse des notes élève par élève. Prenez une simple photo
+              de votre feuille manuscrite et laissez SmartRelevéScan remplir votre fichier Excel avec
+              précision.
+            </p>
+          </div>
+
+          <ul class="features">
+            <li>
+              <span class="check" aria-hidden="true">✓</span>
+              <span><strong>Scan photo intelligent :</strong> importe vos feuilles manuscrites depuis l'appareil photo ou la galerie, avec rotation et recadrage automatique.</span>
+            </li>
+            <li>
+              <span class="check" aria-hidden="true">✓</span>
+              <span><strong>Vérification rapide :</strong> contrôlez et modifiez chaque note dans un tableau clair accompagné de la photo zoomable.</span>
+            </li>
+            <li>
+              <span class="check" aria-hidden="true">✓</span>
+              <span><strong>Injection Excel (.xlsx) fidèle :</strong> remplit directement votre modèle Excel officiel tout en conservant vos formules et mises en page.</span>
+            </li>
+            <li>
+              <span class="check" aria-hidden="true">✓</span>
+              <span><strong>Bilingue &amp; sécurisé :</strong> interface fluide en français et en arabe avec historique des relevés et accès protégé par compte.</span>
+            </li>
+          </ul>
+
+          <div class="cta-box">
+            <p class="cta-title">Gagnez des heures de correction dès aujourd'hui</p>
+            <p class="cta-sub">Idéal pour les enseignants, surveillants généraux et établissements scolaires.</p>
+            <div class="cta-actions">
+              <a class="cta-btn-light" href="/">Essayer SmartRelevéScan</a>
+              <button type="button" class="cta-btn-outline" data-copy="fr">
+                Copier l'annonce (FR)
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <!-- النسخة العربية -->
+        <article class="promo-card" id="cardAr" lang="ar" dir="rtl">
+          <div>
+            <div class="card-top">
+              <span class="eyebrow">إعلان ترويجي · النسخة العربية</span>
+              <img
+                class="mini-logo"
+                src="/src/assets/images/smartrelevescan_algeria_icon_1796305751319.jpg"
+                alt="ماسح النقط الذكي"
+                referrerpolicy="no-referrer"
+              />
+            </div>
+
+            <h1 class="headline">
+              ماسح النقط الذكي (SmartRelevéScan) : حوّل كشوف النقاط الورقية إلى ملف Excel في ثوانٍ معدودة!
+            </h1>
+            <p class="lead">
+              وداعاً للإدخال اليدوي المرهق للنقاط تلميذاً تلو الآخر. التقط صورة بسيطة لكشف النقاط
+              المكتوب بخط اليد ودع التطبيق يملأ جدول Excel الخاص بك بدقة وسرعة.
+            </p>
+          </div>
+
+          <ul class="features">
+            <li>
+              <span class="check" aria-hidden="true">✓</span>
+              <span><strong>مسح ضوئي ذكي بالكاميرا :</strong> استيراد أو تصوير أوراق النقاط المكتوبة بخط اليد مع التدوير والقص التلقائي.</span>
+            </li>
+            <li>
+              <span class="check" aria-hidden="true">✓</span>
+              <span><strong>مراجعة وتدقيق فوري :</strong> جدول تفاعلي لتعديل النقاط مع معاينة مكبّرة للصورة الأصلية جنباً إلى جنب.</span>
+            </li>
+            <li>
+              <span class="check" aria-hidden="true">✓</span>
+              <span><strong>تعبئة ملف Excel (.xlsx) الأصلي :</strong> حقن النقاط مباشرة في ملفك الرسمي مع الحفاظ الكامل على الصيغ الحسابية والتنسيق.</span>
+            </li>
+            <li>
+              <span class="check" aria-hidden="true">✓</span>
+              <span><strong>واجهة ثنائية اللغة وآمنة :</strong> دعم كامل للعربية والفرنسية مع سجل محفوظ للكشوف وإدارة آمنة للحسابات.</span>
+            </li>
+          </ul>
+
+          <div class="cta-box">
+            <p class="cta-title">وفّر ساعات من العمل الإداري والتربوي الآن</p>
+            <p class="cta-sub">الحل الأمثل للأساتذة، الحراس العامين، والإدارات التربوية.</p>
+            <div class="cta-actions">
+              <a class="cta-btn-light" href="/">جرّب التطبيق الآن</a>
+              <button type="button" class="cta-btn-outline" data-copy="ar">
+                نسخ نص الإعلان (AR)
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <!-- English Version -->
+        <article class="promo-card hidden" id="cardEn" lang="en" dir="ltr">
+          <div>
+            <div class="card-top">
+              <span class="eyebrow">Presentation · English Version</span>
+              <img
+                class="mini-logo"
+                src="/src/assets/images/smartrelevescan_algeria_icon_1796305751319.jpg"
+                alt="SmartRelevéScan"
+                referrerpolicy="no-referrer"
+              />
+            </div>
+
+            <h1 class="headline">
+              SmartRelevéScan: Turn Handwritten Grade Sheets into Excel in Seconds!
+            </h1>
+            <p class="lead">
+              No more tedious manual entry student by student. Snap a simple photo of your handwritten grade sheet and let SmartRelevéScan fill your Excel workbook with high precision.
+            </p>
+          </div>
+
+          <ul class="features">
+            <li>
+              <span class="check" aria-hidden="true">✓</span>
+              <span><strong>Smart Photo Scan:</strong> Import handwritten grade sheets from camera or gallery, with auto-rotation and document cropping.</span>
+            </li>
+            <li>
+              <span class="check" aria-hidden="true">✓</span>
+              <span><strong>Quick Verification:</strong> Review and edit each grade in a clear table accompanied by the zoomable source document.</span>
+            </li>
+            <li>
+              <span class="check" aria-hidden="true">✓</span>
+              <span><strong>Faithful Excel Injection (.xlsx):</strong> Directly populate your official Excel template while preserving formulas and formatting.</span>
+            </li>
+            <li>
+              <span class="check" aria-hidden="true">✓</span>
+              <span><strong>Multi-language &amp; Secure:</strong> Fluid interface in English, French, and Arabic with evaluation history and password protection.</span>
+            </li>
+          </ul>
+
+          <div class="cta-box">
+            <p class="cta-title">Save hours of grading time today</p>
+            <p class="cta-sub">Ideal for teachers, department heads, and school administrations.</p>
+            <div class="cta-actions">
+              <a class="cta-btn-light" href="/">Try SmartRelevéScan</a>
+              <button type="button" class="cta-btn-outline" data-copy="en">
+                Copy Announcement (EN)
+              </button>
+            </div>
+          </div>
+        </article>
+      </main>
+
+      <!-- Visual 3-Step Showcase -->
+      <section class="gallery-section" aria-labelledby="galleryTitle">
+        <div class="gallery-header">
+          <h2 id="galleryTitle">
+            <span data-lang-block="fr">En 3 étapes simples</span>
+            <span data-lang-block="en">In 3 simple steps</span>
+            <span data-lang-block="ar">في 3 خطوات بسيطة</span>
+          </h2>
+        </div>
+
+        <div class="gallery-grid">
+          <div class="gallery-card">
+            <div class="gallery-thumb">
+              <img
+                src="/src/assets/images/guide_step_capture_1796002320079.jpg"
+                alt="Photo du relevé de notes manuscrit avec un smartphone"
+                referrerpolicy="no-referrer"
+              />
+            </div>
+            <div class="gallery-body">
+              <span class="step-tag">01</span>
+              <p class="gallery-title-fr" data-lang-block="fr">1. Photographiez la feuille</p>
+              <p class="gallery-desc-fr" data-lang-block="fr">
+                Capture directe par appareil photo ou importation depuis la galerie.
+              </p>
+              <p class="gallery-title-en" data-lang-block="en">1. Photograph the grade sheet</p>
+              <p class="gallery-desc-en" data-lang-block="en">
+                Live camera capture or image import from your device gallery.
+              </p>
+              <p class="gallery-title-ar" data-lang-block="ar">1. صوّر ورقة النقاط</p>
+              <p class="gallery-desc-ar" data-lang-block="ar">
+                التقاط مباشر بالكاميرا أو استيراد الصورة من الجهاز.
+              </p>
+            </div>
+          </div>
+
+          <div class="gallery-card">
+            <div class="gallery-thumb">
+              <img
+                src="/src/assets/images/guide_step_table_1796002319968.jpg"
+                alt="Vérification des notes côte à côte avec l'image"
+                referrerpolicy="no-referrer"
+              />
+            </div>
+            <div class="gallery-body">
+              <span class="step-tag">02</span>
+              <p class="gallery-title-fr" data-lang-block="fr">2. Vérifiez côte à côte</p>
+              <p class="gallery-desc-fr" data-lang-block="fr">
+                Tableau éditable avec contrôle orthographique des noms et statistiques.
+              </p>
+              <p class="gallery-title-en" data-lang-block="en">2. Verify side by side</p>
+              <p class="gallery-desc-en" data-lang-block="en">
+                Editable table with AI name spell-checking and instant class statistics.
+              </p>
+              <p class="gallery-title-ar" data-lang-block="ar">2. راجع النقاط بدقة</p>
+              <p class="gallery-desc-ar" data-lang-block="ar">
+                جدول قابل للتعديل مع مطابقة الأسماء وعرض الإحصائيات.
+              </p>
+            </div>
+          </div>
+
+          <div class="gallery-card">
+            <div class="gallery-thumb">
+              <img
+                src="/src/assets/images/guide_step_excel_1796002319073.jpg"
+                alt="Exportation directe vers un classeur Excel officiel"
+                referrerpolicy="no-referrer"
+              />
+            </div>
+            <div class="gallery-body">
+              <span class="step-tag">03</span>
+              <p class="gallery-title-fr" data-lang-block="fr">3. Exportez dans votre Excel</p>
+              <p class="gallery-desc-fr" data-lang-block="fr">
+                Injection directe dans votre modèle .xlsx en gardant toutes les formules.
+              </p>
+              <p class="gallery-title-en" data-lang-block="en">3. Export into your Excel</p>
+              <p class="gallery-desc-en" data-lang-block="en">
+                Direct injection into your official .xlsx workbook preserving all formulas.
+              </p>
+              <p class="gallery-title-ar" data-lang-block="ar">3. صدّر إلى ملف Excel</p>
+              <p class="gallery-desc-ar" data-lang-block="ar">
+                تعبئة فورية لملف .xlsx الرسمي مع الحفاظ على جميع الصيغ.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Texte prêt à partager (WhatsApp / Réseaux sociaux) -->
+      <section class="share-block" aria-labelledby="shareTitle">
+        <div class="share-header">
+          <h2 id="shareTitle">
+            <span data-lang-block="fr">Textes courts prêts à partager (WhatsApp &amp; Réseaux)</span>
+            <span data-lang-block="en">Ready-to-share summaries (WhatsApp &amp; Social Media)</span>
+            <span data-lang-block="ar">نصوص قصيرة جاهزة للنشر والمراسلة</span>
+          </h2>
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+            <span class="copy-status" id="copyStatus" aria-live="polite"></span>
+            <button type="button" class="btn" id="copyCurrentBtn">
+              <span id="copyBtnLabel">📋 Copier le texte</span>
+            </button>
+            <button type="button" class="btn" id="quickDownloadTxtBtn">
+              <span id="downloadTxtBtnLabel">📥 Télécharger .txt</span>
+            </button>
+          </div>
+        </div>
+        <div class="share-cols" id="shareCols">
+          <div class="share-box" id="textFr" dir="ltr" data-lang-block="fr">🎓 *SmartRelevéScan — Vos relevés de notes papier vers Excel en 1 clic !*
+📸 Photographiez votre feuille de notes manuscrite.
+✅ Vérifiez rapidement les notes dans un tableau clair.
+📊 Exportez directement dans votre fichier Excel (.xlsx) en gardant toutes vos formules.
+🌐 Disponible en Français, Anglais et Arabe.</div>
+          <div class="share-box" id="textEn" dir="ltr" data-lang-block="en">🎓 *SmartRelevéScan — Turn paper grade sheets into Excel in 1 click!*
+📸 Snap a photo of your handwritten grade sheet.
+✅ Quickly verify and edit grades in a clean, organized table.
+📊 Export directly into your official Excel template (.xlsx) while preserving all formulas.
+🌐 Available in English, French, and Arabic.</div>
+          <div class="share-box" id="textAr" dir="rtl" data-lang-block="ar">🎓 *ماسح النقط الذكي (SmartRelevéScan) — حوّل كشوف النقاط الورقية إلى Excel بضغطة زر!*
+📸 صوّر كشف النقاط المكتوب بخط اليد بالكاميرا.
+✅ راجع النقاط وعدّلها بسرعة في جدول واضح ومنظم.
+📊 صدّر النتائج مباشرة إلى ملف Excel (.xlsx) الرسمي مع الحفاظ على الصيغ والتنسيق.
+🌐 متوفر باللغات العربية، الفرنسية والإنجليزية.</div>
+        </div>
+      </section>
+
+      <footer class="page-footer">
+        <span data-lang-block="fr">© <span class="yearNow">2026</span> SmartRelevéScan. Tous droits réservés.</span>
+        <span data-lang-block="en">© <span class="yearNow">2026</span> SmartRelevéScan. All rights reserved.</span>
+        <span data-lang-block="ar">© <span class="yearNow">2026</span> ماسح النقط الذكي (SmartRelevéScan). جميع الحقوق محفوظة.</span>
+      </footer>
+
+      <div id="exportToast" class="export-toast hidden" role="status" aria-live="polite">
+        <span id="exportSpinner" class="export-spinner hidden"></span>
+        <span id="exportToastMsg"></span>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var yearEls = document.querySelectorAll('.yearNow, #yearNow');
+        var currentYear = String(new Date().getFullYear());
+        yearEls.forEach(function (el) {
+          el.textContent = currentYear;
+        });
+
+        var cardFr = document.getElementById('cardFr');
+        var cardEn = document.getElementById('cardEn');
+        var cardAr = document.getElementById('cardAr');
+        var modeButtons = document.querySelectorAll('[data-mode]');
+        var allLangBlocks = document.querySelectorAll('[data-lang-block]');
+
+        // Toolbar dynamic text elements
+        var exportBtnLabel = document.getElementById('exportBtnLabel');
+        var itemTitlePng = document.getElementById('itemTitlePng');
+        var itemSubPng = document.getElementById('itemSubPng');
+        var itemTitlePdf = document.getElementById('itemTitlePdf');
+        var itemSubPdf = document.getElementById('itemSubPdf');
+        var itemTitleTxt = document.getElementById('itemTitleTxt');
+        var itemSubTxt = document.getElementById('itemSubTxt');
+        var itemTitleHtml = document.getElementById('itemTitleHtml');
+        var itemSubHtml = document.getElementById('itemSubHtml');
+        var printBtnLabel = document.getElementById('printBtnLabel');
+        var openAppBtnLabel = document.getElementById('openAppBtnLabel');
+        var copyBtnLabel = document.getElementById('copyBtnLabel');
+        var downloadTxtBtnLabel = document.getElementById('downloadTxtBtnLabel');
+
+        var currentMode = 'fr';
+
+        var UI_STRINGS = {
+          fr: {
+            exportBtn: '📥 Télécharger',
+            pngTitle: 'Image PNG (.png)',
+            pngSub: 'Haute qualité pour affichage',
+            pdfTitle: 'Document PDF (.pdf)',
+            pdfSub: 'Affiche vectorielle pour impression',
+            txtTitle: 'Texte (.txt)',
+            txtSub: 'WhatsApp & réseaux sociaux',
+            htmlTitle: 'Page Web (.html)',
+            htmlSub: 'Fichier autonome hors-ligne',
+            printBtn: 'Imprimer / PDF',
+            openApp: 'Ouvrir l\'application',
+            copyBtn: '📋 Copier le texte',
+            downloadTxtBtn: '📥 Télécharger .txt',
+            copied: 'Texte copié avec succès ✓',
+            pngGenerating: 'Création de l\'image PNG haute résolution...',
+            pngSuccess: 'Image PNG téléchargée avec succès ! ✓',
+            pdfGenerating: 'Génération du document PDF en cours...',
+            pdfSuccess: 'Document PDF téléchargé avec succès ! ✓',
+            txtSuccess: 'Fichier texte (.txt) téléchargé ! ✓',
+            errImgLib: 'Erreur : bibliothèque image non disponible.',
+            errPdfLib: 'Erreur : bibliothèque PDF non disponible.',
+            errRender: 'Erreur lors du rendu.',
+          },
+          en: {
+            exportBtn: '📥 Download',
+            pngTitle: 'PNG Image (.png)',
+            pngSub: 'High-resolution screenshot',
+            pdfTitle: 'PDF Document (.pdf)',
+            pdfSub: 'Printable vector document',
+            txtTitle: 'Text (.txt)',
+            txtSub: 'WhatsApp & Social Media',
+            htmlTitle: 'Web Page (.html)',
+            htmlSub: 'Standalone offline web page',
+            printBtn: 'Print / PDF',
+            openApp: 'Open Application',
+            copyBtn: '📋 Copy text',
+            downloadTxtBtn: '📥 Download .txt',
+            copied: 'Text copied successfully ✓',
+            pngGenerating: 'Generating high-resolution PNG image...',
+            pngSuccess: 'PNG image downloaded successfully! ✓',
+            pdfGenerating: 'Generating PDF presentation document...',
+            pdfSuccess: 'PDF document downloaded successfully! ✓',
+            txtSuccess: 'Text file (.txt) downloaded! ✓',
+            errImgLib: 'Error: Image capture library not available.',
+            errPdfLib: 'Error: PDF library not available.',
+            errRender: 'Error during rendering.',
+          },
+          ar: {
+            exportBtn: '📥 تحميل',
+            pngTitle: 'صورة PNG (.png)',
+            pngSub: 'صورة عالية الدقة',
+            pdfTitle: 'مستند PDF (.pdf)',
+            pdfSub: 'ملف PDF للطباعة',
+            txtTitle: 'نص عادي (.txt)',
+            txtSub: 'للنشر والمراسلة الفورية',
+            htmlTitle: 'صفحة ويب (.html)',
+            htmlSub: 'صفحة مستقلة بدون إنترنت',
+            printBtn: 'طباعة / PDF',
+            openApp: 'فتح التطبيق',
+            copyBtn: '📋 نسخ النص',
+            downloadTxtBtn: '📥 تحميل .txt',
+            copied: 'تم نسخ النص بنجاح ✓',
+            pngGenerating: 'جاري إنشاء الصورة عالية الدقة...',
+            pngSuccess: 'تم تحميل الصورة بنجاح ✓',
+            pdfGenerating: 'جاري إنشاء ملف PDF...',
+            pdfSuccess: 'تم تحميل ملف PDF بنجاح ✓',
+            txtSuccess: 'تم تحميل الملف النصي (.txt) بنجاح ! ✓',
+            errImgLib: 'خطأ: مكتبة الصور غير متوفرة.',
+            errPdfLib: 'خطأ: مكتبة PDF غير متوفرة.',
+            errRender: 'حدث خطأ أثناء المعالجة.',
+          },
+        };
+
+        function setLanguageMode(mode) {
+          if (!mode || ['fr', 'en', 'ar'].indexOf(mode) === -1) {
+            mode = 'fr';
+          }
+          currentMode = mode;
+
+          // HTML attributes
+          document.documentElement.lang = mode;
+          document.documentElement.dir = mode === 'ar' ? 'rtl' : 'ltr';
+
+          // Buttons active state
+          modeButtons.forEach(function (b) {
+            b.classList.toggle('active', b.getAttribute('data-mode') === mode);
+          });
+
+          // Show only active card
+          if (cardFr) cardFr.classList.toggle('hidden', mode !== 'fr');
+          if (cardEn) cardEn.classList.toggle('hidden', mode !== 'en');
+          if (cardAr) cardAr.classList.toggle('hidden', mode !== 'ar');
+
+          // Show only elements matching the active language
+          allLangBlocks.forEach(function (el) {
+            var bLang = el.getAttribute('data-lang-block');
+            el.classList.toggle('hidden', bLang !== mode);
+          });
+
+          // Update dynamic text
+          var s = UI_STRINGS[mode] || UI_STRINGS.fr;
+          if (exportBtnLabel) exportBtnLabel.textContent = s.exportBtn;
+          if (itemTitlePng) itemTitlePng.textContent = s.pngTitle;
+          if (itemSubPng) itemSubPng.textContent = s.pngSub;
+          if (itemTitlePdf) itemTitlePdf.textContent = s.pdfTitle;
+          if (itemSubPdf) itemSubPdf.textContent = s.pdfSub;
+          if (itemTitleTxt) itemTitleTxt.textContent = s.txtTitle;
+          if (itemSubTxt) itemSubTxt.textContent = s.txtSub;
+          if (itemTitleHtml) itemTitleHtml.textContent = s.htmlTitle;
+          if (itemSubHtml) itemSubHtml.textContent = s.htmlSub;
+          if (printBtnLabel) printBtnLabel.textContent = s.printBtn;
+          if (openAppBtnLabel) openAppBtnLabel.textContent = s.openApp;
+          if (copyBtnLabel) copyBtnLabel.textContent = s.copyBtn;
+          if (downloadTxtBtnLabel) downloadTxtBtnLabel.textContent = s.downloadTxtBtn;
+        }
+
+        modeButtons.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var mode = btn.getAttribute('data-mode');
+            setLanguageMode(mode);
+          });
+        });
+
+        // Dropdown toggle
+        var exportDropdown = document.getElementById('exportDropdown');
+        var exportMenuBtn = document.getElementById('exportMenuBtn');
+        var exportMenu = document.getElementById('exportMenu');
+
+        if (exportMenuBtn && exportMenu) {
+          exportMenuBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var isOpen = exportMenu.classList.contains('show');
+            exportMenu.classList.toggle('show', !isOpen);
+            exportMenuBtn.setAttribute('aria-expanded', !isOpen ? 'true' : 'false');
+          });
+
+          document.addEventListener('click', function (e) {
+            if (!exportDropdown || !exportDropdown.contains(e.target)) {
+              exportMenu.classList.remove('show');
+              exportMenuBtn.setAttribute('aria-expanded', 'false');
+            }
+          });
+        }
+
+        // Toast feedback
+        var toastTimer = null;
+        function showToast(message, isSpinning, durationMs) {
+          var toast = document.getElementById('exportToast');
+          var msg = document.getElementById('exportToastMsg');
+          var spinner = document.getElementById('exportSpinner');
+          if (!toast || !msg) return;
+          if (toastTimer) clearTimeout(toastTimer);
+
+          msg.textContent = message;
+          if (spinner) {
+            spinner.classList.toggle('hidden', !isSpinning);
+          }
+          toast.classList.remove('hidden');
+
+          if (durationMs && durationMs > 0) {
+            toastTimer = setTimeout(function () {
+              toast.classList.add('hidden');
+            }, durationMs);
+          }
+        }
+
+        function getExportFilename(ext) {
+          var langSuffix = currentMode === 'ar' ? 'ar' : (currentMode === 'en' ? 'en' : 'fr');
+          return 'smartrelevescan-presentation-' + langSuffix + '.' + ext;
+        }
+
+        function exportAsPng() {
+          var s = UI_STRINGS[currentMode] || UI_STRINGS.fr;
+          if (typeof window.html2canvas !== 'function') {
+            showToast(s.errImgLib, false, 3500);
+            return Promise.resolve(false);
+          }
+          showToast(s.pngGenerating, true, 0);
+
+          var target = document.querySelector('.container');
+          return window.html2canvas(target, {
+            scale: 2,
+            useCORS: true,
+            logging: false,
+            backgroundColor: '#f8fafc',
+            ignoreElements: function (el) {
+              return (
+                el.classList &&
+                (el.classList.contains('toolbar') ||
+                  el.classList.contains('export-dropdown') ||
+                  el.classList.contains('export-toast') ||
+                  el.classList.contains('no-export'))
+              );
+            },
+          }).then(function (canvas) {
+            return new Promise(function (resolve) {
+              canvas.toBlob(function (blob) {
+                if (!blob) {
+                  showToast(s.errRender, false, 3500);
+                  resolve(false);
+                  return;
+                }
+                var url = URL.createObjectURL(blob);
+                var a = document.createElement('a');
+                a.href = url;
+                a.download = getExportFilename('png');
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(function () {
+                  URL.revokeObjectURL(url);
+                }, 1500);
+                showToast(s.pngSuccess, false, 3500);
+                resolve(true);
+              }, 'image/png');
+            });
+          }).catch(function (err) {
+            console.error('PNG export error:', err);
+            showToast(s.errRender, false, 3500);
+            return false;
+          });
+        }
+
+        function exportAsPdf() {
+          var s = UI_STRINGS[currentMode] || UI_STRINGS.fr;
+          if (typeof window.html2canvas !== 'function') {
+            showToast(s.errImgLib, false, 3500);
+            return Promise.resolve(false);
+          }
+          var jsPDFConstructor = window.jspdf ? window.jspdf.jsPDF : window.jsPDF;
+          if (!jsPDFConstructor) {
+            showToast(s.errPdfLib, false, 3500);
+            return Promise.resolve(false);
+          }
+
+          showToast(s.pdfGenerating, true, 0);
+
+          var target = document.querySelector('.container');
+          return window.html2canvas(target, {
+            scale: 2,
+            useCORS: true,
+            logging: false,
+            backgroundColor: '#ffffff',
+            ignoreElements: function (el) {
+              return (
+                el.classList &&
+                (el.classList.contains('toolbar') ||
+                  el.classList.contains('export-dropdown') ||
+                  el.classList.contains('export-toast') ||
+                  el.classList.contains('no-export'))
+              );
+            },
+          }).then(function (canvas) {
+            var imgData = canvas.toDataURL('image/jpeg', 0.95);
+            var imgWidth = 210; // A4 width in mm
+            var imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+            var pdf = new jsPDFConstructor({
+              orientation: 'portrait',
+              unit: 'mm',
+              format: imgHeight > 297 ? [imgWidth, imgHeight] : 'a4',
+              compress: true,
+            });
+
+            pdf.addImage(imgData, 'JPEG', 0, 0, imgWidth, imgHeight, undefined, 'FAST');
+            pdf.save(getExportFilename('pdf'));
+
+            showToast(s.pdfSuccess, false, 3500);
+            return true;
+          }).catch(function (err) {
+            console.error('PDF export error:', err);
+            showToast(s.errRender, false, 3500);
+            return false;
+          });
+        }
+
+        function exportAsTxt() {
+          var s = UI_STRINGS[currentMode] || UI_STRINGS.fr;
+          var lines = [];
+          lines.push('================================================================');
+          lines.push('SmartRelevéScan · ماسح النقط الذكي');
+          lines.push('================================================================\n');
+
+          if (currentMode === 'en') {
+            var en = (document.getElementById('textEn') ? document.getElementById('textEn').textContent : '').trim();
+            lines.push('--- [SMARTRELEVÉSCAN - PRESENTATION] ---');
+            lines.push(en);
+            lines.push('\nKey Features:');
+            lines.push('• High-precision handwritten grade sheet photo OCR');
+            lines.push('• Interactive side-by-side verification and spell-check');
+            lines.push('• Direct injection into your Excel template (.xlsx) preserving all formulas');
+            lines.push('• Multi-language: English, French, and Arabic\n');
+            lines.push('Application link: ' + window.location.origin + '/');
+          } else if (currentMode === 'ar') {
+            var ar = (document.getElementById('textAr') ? document.getElementById('textAr').textContent : '').trim();
+            lines.push('--- [ماسح النقط الذكي - إعلان ترويجي] ---');
+            lines.push(ar);
+            lines.push('\nأبرز المميزات:');
+            lines.push('• مسح ضوئي ذكي لكشوف النقاط المكتوبة بخط اليد بدقة فائقة');
+            lines.push('• مراجعة وتدقيق فوري جنباً إلى جنب مع الصورة مكبرة');
+            lines.push('• تعبئة مباشرة في ملف Excel (.xlsx) الرسمي مع الحفاظ على الصيغ');
+            lines.push('• متوفر باللغات العربية، الفرنسية والإنجليزية\n');
+            lines.push('رابط التطبيق: ' + window.location.origin + '/');
+          } else {
+            var fr = (document.getElementById('textFr') ? document.getElementById('textFr').textContent : '').trim();
+            lines.push('--- [SMARTRELEVÉSCAN - PRÉSENTATION] ---');
+            lines.push(fr);
+            lines.push('\nPoints forts :');
+            lines.push('• Numérisation intelligente des relevés de notes manuscrits par photo');
+            lines.push('• Relecture interactive côte à côte et vérification orthographique');
+            lines.push('• Injection directe dans votre modèle Excel (.xlsx) avec formules préservées');
+            lines.push('• Multi-langue : Français, Anglais et Arabe\n');
+            lines.push('Lien de l\'application : ' + window.location.origin + '/');
+          }
+
+          lines.push('================================================================');
+
+          var blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = getExportFilename('txt');
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(function () {
+            URL.revokeObjectURL(url);
+          }, 1500);
+
+          showToast(s.txtSuccess, false, 3500);
+          return true;
+        }
+
+        // Export button listeners
+        var btnPng = document.getElementById('exportPngBtn');
+        if (btnPng) {
+          btnPng.addEventListener('click', function () {
+            if (exportMenu) exportMenu.classList.remove('show');
+            exportAsPng();
+          });
+        }
+
+        var btnPdf = document.getElementById('exportPdfBtn');
+        if (btnPdf) {
+          btnPdf.addEventListener('click', function () {
+            if (exportMenu) exportMenu.classList.remove('show');
+            exportAsPdf();
+          });
+        }
+
+        var btnTxt = document.getElementById('exportTxtBtn');
+        if (btnTxt) {
+          btnTxt.addEventListener('click', function () {
+            if (exportMenu) exportMenu.classList.remove('show');
+            exportAsTxt();
+          });
+        }
+
+        var quickTxt = document.getElementById('quickDownloadTxtBtn');
+        if (quickTxt) {
+          quickTxt.addEventListener('click', function () {
+            exportAsTxt();
+          });
+        }
+
+        function handlePrintAction() {
+          var isSandboxed = window.self !== window.top;
+          if (!isSandboxed) {
+            try {
+              window.focus();
+              window.print();
+              return;
+            } catch (err) {
+              console.warn('Direct print blocked by sandbox:', err);
+            }
+          }
+          var s = UI_STRINGS[currentMode] || UI_STRINGS.fr;
+          showToast(s.pdfGenerating, true, 2500);
+          exportAsPdf();
+        }
+
+        var printBtn = document.getElementById('printBtn');
+        if (printBtn) {
+          printBtn.addEventListener('click', handlePrintAction);
+        }
+
+        var copyStatus = document.getElementById('copyStatus');
+        function copyTextForLang(which) {
+          var targetLang = which || currentMode;
+          var textEl = document.getElementById(
+            targetLang === 'ar' ? 'textAr' : targetLang === 'en' ? 'textEn' : 'textFr'
+          );
+          var content = textEl ? textEl.textContent.trim() : '';
+
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(content).then(function () {
+              var s = UI_STRINGS[targetLang] || UI_STRINGS.fr;
+              if (copyStatus) {
+                copyStatus.textContent = s.copied;
+                setTimeout(function () {
+                  copyStatus.textContent = '';
+                }, 2500);
+              }
+            });
+          }
+        }
+
+        var copyCurrentBtn = document.getElementById('copyCurrentBtn');
+        if (copyCurrentBtn) {
+          copyCurrentBtn.addEventListener('click', function () {
+            copyTextForLang(currentMode);
+          });
+        }
+
+        var copyButtons = document.querySelectorAll('[data-copy]');
+        copyButtons.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var which = btn.getAttribute('data-copy');
+            copyTextForLang(which);
+          });
+        });
+
+        // Communication with parent app (PromoPreviewModal)
+        window.addEventListener('message', function (e) {
+          if (e.origin !== window.location.origin) return;
+          if (!e.data) return;
+
+          var data = e.data;
+          var type = typeof data === 'string' ? data : data.type;
+
+          if (type === 'export-promo' || type === 'download-promo') {
+            var format = data.format;
+            if (format === 'png') {
+              exportAsPng().then(function (ok) {
+                window.parent.postMessage({ type: 'promo-export-result', format: 'png', success: Boolean(ok) }, window.location.origin);
+              });
+            } else if (format === 'pdf') {
+              exportAsPdf().then(function (ok) {
+                window.parent.postMessage({ type: 'promo-export-result', format: 'pdf', success: Boolean(ok) }, window.location.origin);
+              });
+            } else if (format === 'txt') {
+              var ok = exportAsTxt();
+              window.parent.postMessage({ type: 'promo-export-result', format: 'txt', success: Boolean(ok) }, window.location.origin);
+            } else if (format === 'print') {
+              handlePrintAction();
+            }
+          } else if (type === 'set-lang-mode') {
+            if (data.mode) setLanguageMode(data.mode);
+          }
+        });
+
+        if (window.self !== window.top) {
+          var appLinks = document.querySelectorAll('a[href="/"]');
+          appLinks.forEach(function (link) {
+            link.addEventListener('click', function (e) {
+              e.preventDefault();
+              window.parent.postMessage('close-promo-preview', window.location.origin);
+            });
+          });
+        }
+
+        // Initialize from URL search parameter if present (?lang=fr|en|ar)
+        var params = new URLSearchParams(window.location.search);
+        var initialLang = params.get('lang') || 'fr';
+        setLanguageMode(initialLang);
+      })();
+    </script>
+  </body>
+</html>

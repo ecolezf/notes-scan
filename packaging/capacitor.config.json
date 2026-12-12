@@ -1,0 +1,11 @@
+{
+  "appId": "com.relevescan.app",
+  "appName": "ReleveScan",
+  "webDir": "../dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

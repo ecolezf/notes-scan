@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: smartrelevescan
+    runtime: node
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22.23.5"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: LICENSE_SIGNING_SECRET
+        generateValue: true
+      - key: VENDOR_ADMIN_PASSCODE
+        sync: false
+      - key: ALLOWED_CLIENT_ORIGINS
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: SQL_HOST
+        sync: false
+      - key: SQL_PORT
+        value: "5432"
+      - key: SQL_DB_NAME
+        sync: false
+      - key: SQL_USER
+        sync: false
+      - key: SQL_PASSWORD
+        sync: false
+      - key: SQL_SSL
+        value: "require"

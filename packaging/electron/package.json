@@ -1,0 +1,63 @@
+{
+  "name": "relevescan-desktop",
+  "version": "1.0.0",
+  "description": "RelevéScan — Version bureau Windows",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "com.relevescan.desktop",
+    "productName": "ReleveScan",
+    "directories": {
+      "output": "../../release-win"
+    },
+    "files": [
+      "main.cjs"
+    ],
+    "extraResources": [
+      {
+        "from": "../../dist",
+        "to": "app-backend/dist"
+      },
+      {
+        "from": "../../public",
+        "to": "app-backend/public"
+      },
+      {
+        "from": "../../server.ts",
+        "to": "app-backend/server.ts"
+      },
+      {
+        "from": "../../src/types",
+        "to": "app-backend/src/types"
+      },
+      {
+        "from": "../../package.json",
+        "to": "app-backend/package.json"
+      },
+      {
+        "from": "../../node_modules",
+        "to": "app-backend/node_modules"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "../../public/pwa-512x512.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  }
+}

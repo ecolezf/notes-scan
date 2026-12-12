@@ -1,0 +1,6 @@
+{
+  "name": "RelevéScan",
+  "description": "Numérisez vos relevés de notes manuscrits par photo et exportez-les dans un fichier Excel structuré avec formules.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
