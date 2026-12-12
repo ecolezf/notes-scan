@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Ban,
+  Calendar,
   Check,
   Copy,
   Inbox,
@@ -33,7 +34,59 @@ import {
   setVendorLicenseStatus,
   resetVendorLicenseDevice,
   setupVendorPasscode,
+  updateVendorLicenseValidity,
 } from '../utils/licenseClient.ts';
+
+function toStartOfDayIso(dateStr: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 0, 0, 0, 0);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+function toEndOfDayIso(dateStr: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59, 999);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+function toDateInputValue(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function formatValidityRange(
+  validFrom: string | null | undefined,
+  expiresAt: string | null | undefined,
+  isAr: boolean
+): string | null {
+  const locale = isAr ? 'ar-DZ' : 'fr-FR';
+  const startLabel =
+    validFrom && !Number.isNaN(Date.parse(validFrom))
+      ? new Date(validFrom).toLocaleDateString(locale)
+      : null;
+  const endLabel =
+    expiresAt && !Number.isNaN(Date.parse(expiresAt))
+      ? new Date(expiresAt).toLocaleDateString(locale)
+      : null;
+
+  if (startLabel && endLabel) {
+    return isAr ? `من ${startLabel} إلى ${endLabel}` : `Du ${startLabel} au ${endLabel}`;
+  }
+  if (startLabel) {
+    return isAr ? `ابتداءً من ${startLabel}` : `À partir du ${startLabel}`;
+  }
+  if (endLabel) {
+    return isAr ? `تنتهي في ${endLabel}` : `Valide jusqu’au ${endLabel}`;
+  }
+  return null;
+}
 
 interface VendorLicenseModalProps {
   isOpen: boolean;
@@ -65,7 +118,14 @@ export const VendorLicenseModal: React.FC<VendorLicenseModalProps> = ({
   const [customerName, setCustomerName] = useState('');
   const [deviceIdInput, setDeviceIdInput] = useState('');
   const [notes, setNotes] = useState('');
-  const [expiresInDays, setExpiresInDays] = useState<string>('');
+  const [validFromDate, setValidFromDate] = useState<string>('');
+  const [expiresAtDate, setExpiresAtDate] = useState<string>('');
+  const [orderDateRanges, setOrderDateRanges] = useState<
+    Record<string, { validFromDate: string; expiresAtDate: string }>
+  >({});
+  const [editingValidityId, setEditingValidityId] = useState<string | null>(null);
+  const [editValidFromDate, setEditValidFromDate] = useState<string>('');
+  const [editExpiresAtDate, setEditExpiresAtDate] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
   const [newlyGeneratedKey, setNewlyGeneratedKey] = useState<string | null>(null);
   const [newlyGeneratedCustomer, setNewlyGeneratedCustomer] = useState<string | null>(null);
@@ -124,6 +184,7 @@ export const VendorLicenseModal: React.FC<VendorLicenseModalProps> = ({
       setNewPasscode('');
       setConfirmNewPasscode('');
       setChangePasscodeSuccess(false);
+      setEditingValidityId(null);
     }
   }, [isOpen]);
 
@@ -181,17 +242,25 @@ export const VendorLicenseModal: React.FC<VendorLicenseModalProps> = ({
   const handleGenerateKey = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (validFromDate && expiresAtDate && validFromDate > expiresAtDate) {
+      setError(
+        isAr
+          ? 'يجب أن يكون تاريخ البداية قبل أو مساوياً لتاريخ النهاية.'
+          : 'La date de début doit être antérieure ou égale à la date de fin.'
+      );
+      return;
+    }
+
     setIsLoading(true);
     setNewlyGeneratedKey(null);
     setNewlyGeneratedCustomer(null);
     setCopiedNewKey(false);
     try {
-      const parsedDays =
-        expiresInDays.trim() && Number(expiresInDays) > 0 ? Number(expiresInDays) : null;
       const created = await createVendorLicense({
         customerName: customerName.trim() || (isAr ? 'عميل' : 'Client'),
         notes: notes.trim(),
-        expiresInDays: parsedDays,
+        validFrom: toStartOfDayIso(validFromDate),
+        expiresAt: toEndOfDayIso(expiresAtDate),
         maxDevices: 1,
         ...(deviceIdInput.trim() ? { deviceId: deviceIdInput.trim() } : {}),
       });
@@ -204,7 +273,8 @@ export const VendorLicenseModal: React.FC<VendorLicenseModalProps> = ({
       setCustomerName('');
       setDeviceIdInput('');
       setNotes('');
-      setExpiresInDays('');
+      setValidFromDate('');
+      setExpiresAtDate('');
     } catch (err) {
       if (err instanceof Error && err.message === 'SESSION_EXPIRED') {
         setIsAuthenticated(false);
@@ -316,17 +386,64 @@ export const VendorLicenseModal: React.FC<VendorLicenseModalProps> = ({
   };
 
   const handleApproveOrder = async (order: LicenseOrder) => {
+    const range = orderDateRanges[order.id] || { validFromDate: '', expiresAtDate: '' };
+    if (range.validFromDate && range.expiresAtDate && range.validFromDate > range.expiresAtDate) {
+      setError(
+        isAr
+          ? 'يجب أن يكون تاريخ البداية قبل أو مساوياً لتاريخ النهاية.'
+          : 'La date de début doit être antérieure ou égale à la date de fin.'
+      );
+      return;
+    }
+
     setBusyId(order.id);
     setError(null);
     setNewlyGeneratedKey(null);
     setNewlyGeneratedCustomer(null);
     setCopiedNewKey(false);
     try {
-      const res = await approveVendorOrder(order.id, { maxDevices: 1 });
+      const res = await approveVendorOrder(order.id, {
+        validFrom: toStartOfDayIso(range.validFromDate),
+        expiresAt: toEndOfDayIso(range.expiresAtDate),
+        maxDevices: 1,
+      });
       setOrders((prev) => prev.map((o) => (o.id === order.id ? res.order : o)));
       setLicenses((prev) => [res.license, ...prev]);
       setNewlyGeneratedKey(res.plainKey);
       setNewlyGeneratedCustomer(res.order.customerName);
+      setOrderDateRanges((prev) => {
+        const next = { ...prev };
+        delete next[order.id];
+        return next;
+      });
+      onLicenseMutated?.();
+    } catch (err) {
+      if (err instanceof Error && err.message === 'SESSION_EXPIRED') setIsAuthenticated(false);
+      else setError(err instanceof Error ? err.message : 'Erreur');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleSaveValidity = async (id: string) => {
+    if (editValidFromDate && editExpiresAtDate && editValidFromDate > editExpiresAtDate) {
+      setError(
+        isAr
+          ? 'يجب أن يكون تاريخ البداية قبل أو مساوياً لتاريخ النهاية.'
+          : 'La date de début doit être antérieure ou égale à la date de fin.'
+      );
+      return;
+    }
+
+    setBusyId(id);
+    setError(null);
+    try {
+      const updated = await updateVendorLicenseValidity(id, {
+        validFrom: toStartOfDayIso(editValidFromDate),
+        expiresAt: toEndOfDayIso(editExpiresAtDate),
+      });
+      setLicenses((prev) => prev.map((item) => (item.id === id ? updated : item)));
+      setEditingValidityId(null);
       onLicenseMutated?.();
     } catch (err) {
       if (err instanceof Error && err.message === 'SESSION_EXPIRED') setIsAuthenticated(false);
@@ -806,91 +923,147 @@ export const VendorLicenseModal: React.FC<VendorLicenseModalProps> = ({
                   ) : (
                     orders.map((ord) => {
                       const isBusy = busyId === ord.id;
+                      const range = orderDateRanges[ord.id] || {
+                        validFromDate: '',
+                        expiresAtDate: '',
+                      };
                       return (
                         <div
                           key={ord.id}
-                          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-3.5 space-y-3"
                         >
-                          <div className="space-y-1.5 min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-semibold text-sm text-slate-900 dark:text-white">
-                                {ord.customerName}
-                              </span>
-                              <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                                {ord.contact}
-                              </span>
-                              <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300">
-                                {isAr ? 'جهاز واحد' : '1 appareil'}
-                              </span>
-                              {ord.status === 'pending' ? (
-                                <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">
-                                  {isAr ? 'بانتظار التأكيد' : 'En attente'}
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="space-y-1.5 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-semibold text-sm text-slate-900 dark:text-white">
+                                  {ord.customerName}
                                 </span>
-                              ) : ord.status === 'approved' ? (
-                                <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
-                                  {isAr ? 'تم التفعيل تلقائياً' : 'Activée'}
+                                <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                                  {ord.contact}
                                 </span>
-                              ) : (
-                                <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300">
-                                  {isAr ? 'مرفوضة' : 'Refusée'}
+                                <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300">
+                                  {isAr ? 'جهاز واحد' : '1 appareil'}
                                 </span>
-                              )}
+                                {ord.status === 'pending' ? (
+                                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">
+                                    {isAr ? 'بانتظار التأكيد' : 'En attente'}
+                                  </span>
+                                ) : ord.status === 'approved' ? (
+                                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
+                                    {isAr ? 'تم التفعيل تلقائياً' : 'Activée'}
+                                  </span>
+                                ) : (
+                                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300">
+                                    {isAr ? 'مرفوضة' : 'Refusée'}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+                                <span className="inline-flex items-center gap-1 text-slate-700 dark:text-slate-300 font-mono">
+                                  <Smartphone className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
+                                  <span>{ord.deviceLabel}</span>
+                                  <span className="opacity-75">· {ord.deviceId}</span>
+                                </span>
+                                <span>
+                                  {new Date(ord.createdAt).toLocaleString(isAr ? 'ar-DZ' : 'fr-FR', {
+                                    dateStyle: 'short',
+                                    timeStyle: 'short',
+                                  })}
+                                </span>
+                                {ord.issuedKeyMasked && (
+                                  <code className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">
+                                    {ord.issuedKeyMasked}
+                                  </code>
+                                )}
+                                {ord.notes && <span>· {ord.notes}</span>}
+                              </div>
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
-                              <span className="inline-flex items-center gap-1 text-slate-700 dark:text-slate-300 font-mono">
-                                <Smartphone className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
-                                <span>{ord.deviceLabel}</span>
-                                <span className="opacity-75">· {ord.deviceId}</span>
-                              </span>
-                              <span>
-                                {new Date(ord.createdAt).toLocaleString(isAr ? 'ar-DZ' : 'fr-FR', {
-                                  dateStyle: 'short',
-                                  timeStyle: 'short',
-                                })}
-                              </span>
-                              {ord.issuedKeyMasked && (
-                                <code className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">
-                                  {ord.issuedKeyMasked}
-                                </code>
+                            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                              {ord.status === 'pending' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => handleApproveOrder(ord)}
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                  >
+                                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>{isAr ? 'تفعيل وإنشاء المفتاح' : 'Activer & générer la clé'}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => handleRejectOrder(ord.id)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-xs font-medium cursor-pointer disabled:opacity-50"
+                                  >
+                                    <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>{isAr ? 'رفض' : 'Refuser'}</span>
+                                  </button>
+                                </>
                               )}
-                              {ord.notes && <span>· {ord.notes}</span>}
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleDeleteOrder(ord.id)}
+                                aria-label={isAr ? 'حذف' : 'Supprimer'}
+                                className="p-1.5 rounded-lg border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer disabled:opacity-50"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
                             </div>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                            {ord.status === 'pending' && (
-                              <>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => handleApproveOrder(ord)}
-                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
-                                >
-                                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                                  <span>{isAr ? 'تفعيل وإنشاء المفتاح' : 'Activer & générer la clé'}</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => handleRejectOrder(ord.id)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-xs font-medium cursor-pointer disabled:opacity-50"
-                                >
-                                  <Ban className="w-3.5 h-3.5" aria-hidden="true" />
-                                  <span>{isAr ? 'رفض' : 'Refuser'}</span>
-                                </button>
-                              </>
-                            )}
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => handleDeleteOrder(ord.id)}
-                              aria-label={isAr ? 'حذف' : 'Supprimer'}
-                              className="p-1.5 rounded-lg border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer disabled:opacity-50"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                            </button>
-                          </div>
+                          {ord.status === 'pending' && (
+                            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2.5 text-xs">
+                              <span className="inline-flex items-center gap-1 font-semibold text-slate-600 dark:text-slate-300">
+                                <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                                <span>{isAr ? 'مدة الصلاحية (اختياري):' : 'Validité (optionnel) :'}</span>
+                              </span>
+                              <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                                <span>{isAr ? 'من' : 'Du'}</span>
+                                <input
+                                  type="date"
+                                  value={range.validFromDate}
+                                  max={range.expiresAtDate || undefined}
+                                  onChange={(e) =>
+                                    setOrderDateRanges((prev) => ({
+                                      ...prev,
+                                      [ord.id]: {
+                                        validFromDate: e.target.value,
+                                        expiresAtDate: prev[ord.id]?.expiresAtDate || '',
+                                      },
+                                    }))
+                                  }
+                                  className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+                                />
+                              </label>
+                              <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                                <span>{isAr ? 'إلى' : 'Au'}</span>
+                                <input
+                                  type="date"
+                                  value={range.expiresAtDate}
+                                  min={range.validFromDate || undefined}
+                                  onChange={(e) =>
+                                    setOrderDateRanges((prev) => ({
+                                      ...prev,
+                                      [ord.id]: {
+                                        validFromDate: prev[ord.id]?.validFromDate || '',
+                                        expiresAtDate: e.target.value,
+                                      },
+                                    }))
+                                  }
+                                  className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+                                />
+                              </label>
+                              {!range.validFromDate && !range.expiresAtDate && (
+                                <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                                  {isAr ? '(فارغ = صلاحية دائمة)' : '(vide = illimitée)'}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
                       );
                     })
@@ -905,12 +1078,12 @@ export const VendorLicenseModal: React.FC<VendorLicenseModalProps> = ({
                 <div className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
                   {isAr ? 'توليد مفتاح جديد لعميل' : 'Générer une nouvelle clé de licence'}
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <input
                     type="text"
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder={isAr ? 'اسم العميل / المدرسة' : 'Nom du client / École'}
+                    placeholder={isAr ? 'الاسم واللقب (مثال: أحمد بن علي)' : 'Nom et Prénom (ex: Karim Benali)'}
                     className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm text-slate-900 dark:text-white"
                   />
                   <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-white dark:bg-slate-900 text-xs sm:text-sm font-medium text-emerald-800 dark:text-emerald-300">
@@ -918,21 +1091,42 @@ export const VendorLicenseModal: React.FC<VendorLicenseModalProps> = ({
                     <span>{isAr ? 'جهاز واحد فقط (1)' : '1 appareil uniquement'}</span>
                   </div>
                   <input
-                    type="number"
-                    min={1}
-                    max={3650}
-                    value={expiresInDays}
-                    onChange={(e) => setExpiresInDays(e.target.value)}
-                    placeholder={isAr ? 'المدة بالأيام (فارغ = دائم)' : 'Durée en jours (vide = à vie)'}
-                    className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm text-slate-900 dark:text-white"
-                  />
-                  <input
                     type="text"
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder={isAr ? 'ملاحظة (اختياري)' : 'Note / Téléphone (optionnel)'}
                     className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm text-slate-900 dark:text-white"
                   />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-600 dark:text-slate-300">
+                    <span className="inline-flex items-center gap-1.5 font-medium shrink-0">
+                      <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                      <span>{isAr ? 'صالحة من :' : 'Valide du :'}</span>
+                    </span>
+                    <input
+                      type="date"
+                      value={validFromDate}
+                      max={expiresAtDate || undefined}
+                      onChange={(e) => setValidFromDate(e.target.value)}
+                      aria-label={isAr ? 'صالحة من' : 'Valide du'}
+                      className="bg-transparent text-xs sm:text-sm font-medium text-slate-900 dark:text-white focus:outline-none"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-600 dark:text-slate-300">
+                    <span className="inline-flex items-center gap-1.5 font-medium shrink-0">
+                      <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                      <span>{isAr ? 'إلى غاية :' : 'Valide jusqu’au :'}</span>
+                    </span>
+                    <input
+                      type="date"
+                      value={expiresAtDate}
+                      min={validFromDate || undefined}
+                      onChange={(e) => setExpiresAtDate(e.target.value)}
+                      aria-label={isAr ? 'إلى غاية' : 'Valide jusqu’au'}
+                      className="bg-transparent text-xs sm:text-sm font-medium text-slate-900 dark:text-white focus:outline-none"
+                    />
+                  </label>
                 </div>
                 <div>
                   <input
@@ -978,10 +1172,16 @@ export const VendorLicenseModal: React.FC<VendorLicenseModalProps> = ({
                   </p>
                 ) : (
                   filteredLicenses.map((item) => {
+                    const isScheduled =
+                      Boolean(item.validFrom) &&
+                      !Number.isNaN(Date.parse(item.validFrom!)) &&
+                      Date.parse(item.validFrom!) > Date.now();
                     const isExpired =
                       Boolean(item.expiresAt) &&
                       !Number.isNaN(Date.parse(item.expiresAt!)) &&
                       Date.parse(item.expiresAt!) <= Date.now();
+                    const validityLabel = formatValidityRange(item.validFrom, item.expiresAt, isAr);
+                    const isEditingValidity = editingValidityId === item.id;
                     const isBusy = busyId === item.id;
 
                     const devices =
@@ -1001,120 +1201,187 @@ export const VendorLicenseModal: React.FC<VendorLicenseModalProps> = ({
                     return (
                       <div
                         key={item.id}
-                        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-3.5 space-y-2.5"
                       >
-                        <div className="space-y-1.5 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-sm text-slate-900 dark:text-white">
-                              {item.customerName}
-                            </span>
-                            <code className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                              {item.keyMasked}
-                            </code>
-                            <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300">
-                              {devices.length}/{maxDev} {isAr ? 'جهاز' : 'appareil'}
-                            </span>
-                            {item.status === 'revoked' ? (
-                              <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300">
-                                {isAr ? 'ملغاة' : 'Révoquée'}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="space-y-1.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-sm text-slate-900 dark:text-white">
+                                {item.customerName}
                               </span>
-                            ) : isExpired ? (
-                              <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">
-                                {isAr ? 'منتهية' : 'Expirée'}
+                              <code className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                                {item.keyMasked}
+                              </code>
+                              <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300">
+                                {devices.length}/{maxDev} {isAr ? 'جهاز' : 'appareil'}
                               </span>
-                            ) : devices.length > 0 ? (
-                              <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
-                                {isAr ? 'مفعّلة' : 'Activée'}
-                              </span>
-                            ) : (
-                              <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                                {isAr ? 'بانتظار التفعيل' : 'En attente'}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                            {devices.length > 0 ? (
-                              devices.map((dev) => (
-                                <span
-                                  key={dev.deviceId}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
-                                >
-                                  <Laptop className="w-3 h-3 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
-                                  <span>{dev.deviceLabel}</span>
-                                  <span className="font-mono text-[10px] opacity-70">
-                                    ({dev.deviceId.slice(0, 10)}…)
-                                  </span>
-                                  <button
-                                    type="button"
-                                    disabled={isBusy}
-                                    onClick={() => handleResetDevice(item.id, dev.deviceId)}
-                                    title={isAr ? 'فك ربط هذا الجهاز' : 'Déconnecter cet appareil'}
-                                    className="ms-0.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
-                                  >
-                                    <X className="w-3 h-3" aria-hidden="true" />
-                                  </button>
+                              {item.status === 'revoked' ? (
+                                <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300">
+                                  {isAr ? 'ملغاة' : 'Révoquée'}
                                 </span>
-                              ))
-                            ) : (
-                              <span>{isAr ? 'غير مربوطة بأي جهاز بعد' : 'Aucun appareil lié'}</span>
-                            )}
-                            {item.expiresAt && (
-                              <span>
-                                {isAr ? 'تنتهي:' : 'Expire le'}{' '}
-                                {new Date(item.expiresAt).toLocaleDateString(isAr ? 'ar-DZ' : 'fr-FR')}
-                              </span>
-                            )}
-                            {item.notes && <span>· {item.notes}</span>}
-                          </div>
-                        </div>
+                              ) : isExpired ? (
+                                <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">
+                                  {isAr ? 'منتهية' : 'Expirée'}
+                                </span>
+                              ) : isScheduled ? (
+                                <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+                                  {isAr ? 'مجدولة' : 'Programmée'}
+                                </span>
+                              ) : devices.length > 0 ? (
+                                <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
+                                  {isAr ? 'مفعّلة' : 'Activée'}
+                                </span>
+                              ) : (
+                                <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                                  {isAr ? 'بانتظار التفعيل' : 'En attente'}
+                                </span>
+                              )}
+                            </div>
 
-                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                          {devices.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                              {devices.length > 0 ? (
+                                devices.map((dev) => (
+                                  <span
+                                    key={dev.deviceId}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                                  >
+                                    <Laptop className="w-3 h-3 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
+                                    <span>{dev.deviceLabel}</span>
+                                    <span className="font-mono text-[10px] opacity-70">
+                                      ({dev.deviceId.slice(0, 10)}…)
+                                    </span>
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => handleResetDevice(item.id, dev.deviceId)}
+                                      title={isAr ? 'فك ربط هذا الجهاز' : 'Déconnecter cet appareil'}
+                                      className="ms-0.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                                    >
+                                      <X className="w-3 h-3" aria-hidden="true" />
+                                    </button>
+                                  </span>
+                                ))
+                              ) : (
+                                <span>{isAr ? 'غير مربوطة بأي جهاز بعد' : 'Aucun appareil lié'}</span>
+                              )}
+                              {validityLabel && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 font-medium">
+                                  <Calendar className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                  <span>{validityLabel}</span>
+                                </span>
+                              )}
+                              {item.notes && <span>· {item.notes}</span>}
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                             <button
                               type="button"
                               disabled={isBusy}
-                              onClick={() => handleResetDevice(item.id)}
-                              title={
-                                isAr
-                                  ? 'فك الارتباط عن الجهاز'
-                                  : 'Réinitialiser l’appareil lié'
-                              }
+                              onClick={() => {
+                                if (isEditingValidity) {
+                                  setEditingValidityId(null);
+                                } else {
+                                  setEditingValidityId(item.id);
+                                  setEditValidFromDate(toDateInputValue(item.validFrom));
+                                  setEditExpiresAtDate(toDateInputValue(item.expiresAt));
+                                }
+                              }}
+                              title={isAr ? 'تعديل فترة الصلاحية' : 'Modifier la plage de dates'}
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-50"
                             >
-                              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>{isAr ? 'تصفير الجهاز' : 'Réinit. appareil'}</span>
+                              <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>{isAr ? 'التواريخ' : 'Dates'}</span>
                             </button>
-                          )}
 
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleToggleRevoke(item)}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer disabled:opacity-50 ${
-                              item.status === 'active'
-                                ? 'border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40'
-                                : 'border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
-                            }`}
-                          >
-                            <Ban className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>
-                              {item.status === 'active'
-                                ? isAr ? 'إلغاء' : 'Révoquer'
-                                : isAr ? 'تفعيل' : 'Réactiver'}
-                            </span>
-                          </button>
+                            {devices.length > 0 && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleResetDevice(item.id)}
+                                title={
+                                  isAr
+                                    ? 'فك الارتباط عن الجهاز'
+                                    : 'Réinitialiser l’appareil lié'
+                                }
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-50"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>{isAr ? 'تصفير الجهاز' : 'Réinit. appareil'}</span>
+                              </button>
+                            )}
 
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleDelete(item.id)}
-                            aria-label={isAr ? 'حذف' : 'Supprimer'}
-                            className="p-1.5 rounded-lg border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer disabled:opacity-50"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleToggleRevoke(item)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer disabled:opacity-50 ${
+                                item.status === 'active'
+                                  ? 'border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                                  : 'border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                              }`}
+                            >
+                              <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>
+                                {item.status === 'active'
+                                  ? isAr ? 'إلغاء' : 'Révoquer'
+                                  : isAr ? 'تفعيل' : 'Réactiver'}
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleDelete(item.id)}
+                              aria-label={isAr ? 'حذف' : 'Supprimer'}
+                              className="p-1.5 rounded-lg border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer disabled:opacity-50"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
                         </div>
+
+                        {isEditingValidity && (
+                          <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs">
+                            <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                              <span>{isAr ? 'من' : 'Du'}</span>
+                              <input
+                                type="date"
+                                value={editValidFromDate}
+                                max={editExpiresAtDate || undefined}
+                                onChange={(e) => setEditValidFromDate(e.target.value)}
+                                className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+                              />
+                            </label>
+                            <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                              <span>{isAr ? 'إلى' : 'Au'}</span>
+                              <input
+                                type="date"
+                                value={editExpiresAtDate}
+                                min={editValidFromDate || undefined}
+                                onChange={(e) => setEditExpiresAtDate(e.target.value)}
+                                className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleSaveValidity(item.id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                            >
+                              <Check className="w-3 h-3" aria-hidden="true" />
+                              <span>{isAr ? 'حفظ' : 'Enregistrer'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => setEditingValidityId(null)}
+                              className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs cursor-pointer"
+                            >
+                              {isAr ? 'إلغاء' : 'Annuler'}
+                            </button>
+                          </div>
+                        )}
                       </div>
                     );
                   })

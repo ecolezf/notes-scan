@@ -35,6 +35,7 @@ export const licenses = pgTable('licenses', {
   tokenVersion: integer('token_version').notNull().default(1),
   createdAt: text('created_at').notNull(),
   activatedAt: text('activated_at'),
+  validFrom: text('valid_from'),
   expiresAt: text('expires_at'),
 });
 

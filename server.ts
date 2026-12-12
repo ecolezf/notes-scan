@@ -748,6 +748,74 @@ function getNormalizedBoundDevices(rec: StoredLicenseRecord): BoundDeviceInfo[] 
   return [];
 }
 
+function parseIsoBoundaryDate(
+  raw: unknown,
+  boundary: 'start' | 'end'
+): { ok: true; value: string | null } | { ok: false; error: string } {
+  if (raw === undefined || raw === null || raw === '') {
+    return { ok: true, value: null };
+  }
+  if (typeof raw !== 'string') {
+    return { ok: false, error: 'Format de date invalide.' };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true, value: null };
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const suffix = boundary === 'start' ? 'T00:00:00.000Z' : 'T23:59:59.999Z';
+    const ms = Date.parse(`${trimmed}${suffix}`);
+    if (Number.isNaN(ms)) return { ok: false, error: 'Date invalide.' };
+    return { ok: true, value: new Date(ms).toISOString() };
+  }
+
+  const ms = Date.parse(trimmed);
+  if (Number.isNaN(ms)) {
+    return { ok: false, error: 'Format de date invalide.' };
+  }
+  return { ok: true, value: new Date(ms).toISOString() };
+}
+
+function parseValidityRange(body: {
+  validFrom?: unknown;
+  expiresAt?: unknown;
+  expiresInDays?: unknown;
+}):
+  | { ok: true; validFrom: string | null; expiresAt: string | null }
+  | { ok: false; error: string } {
+  const startParsed = parseIsoBoundaryDate(body.validFrom, 'start');
+  if (!startParsed.ok) return startParsed;
+
+  const endParsed = parseIsoBoundaryDate(body.expiresAt, 'end');
+  if (!endParsed.ok) return endParsed;
+
+  let expiresAt = endParsed.value;
+  if (
+    expiresAt === null &&
+    typeof body.expiresInDays === 'number' &&
+    Number.isFinite(body.expiresInDays) &&
+    body.expiresInDays >= 1 &&
+    body.expiresInDays <= 3650
+  ) {
+    const baseMs = startParsed.value ? Date.parse(startParsed.value) : Date.now();
+    expiresAt = new Date(
+      baseMs + Math.round(body.expiresInDays) * 24 * 60 * 60 * 1000
+    ).toISOString();
+  }
+
+  if (startParsed.value && expiresAt && Date.parse(startParsed.value) > Date.parse(expiresAt)) {
+    return {
+      ok: false,
+      error: 'La date de début doit être antérieure ou égale à la date de fin.',
+    };
+  }
+
+  return {
+    ok: true,
+    validFrom: startParsed.value,
+    expiresAt,
+  };
+}
+
 function toPublicLicense(rec: StoredLicenseRecord): PublicLicenseInfo {
   const boundDevices = getNormalizedBoundDevices(rec);
   return {
@@ -762,6 +830,7 @@ function toPublicLicense(rec: StoredLicenseRecord): PublicLicenseInfo {
     boundDeviceLabel: boundDevices[0]?.deviceLabel ?? null,
     createdAt: rec.createdAt,
     activatedAt: rec.activatedAt,
+    validFrom: rec.validFrom ?? null,
     expiresAt: rec.expiresAt,
   };
 }
@@ -782,12 +851,19 @@ function toClientLicense(rec: StoredLicenseRecord, currentDeviceId: string): Pub
     boundDeviceLabel: ownDevice[0]?.deviceLabel ?? null,
     createdAt: rec.createdAt,
     activatedAt: ownDevice[0]?.activatedAt ?? rec.activatedAt,
+    validFrom: rec.validFrom ?? null,
     expiresAt: rec.expiresAt,
   };
 }
 
 function isLicenseRecordCurrentlyValid(rec: StoredLicenseRecord): boolean {
   if (rec.status !== 'active') return false;
+  if (rec.validFrom) {
+    const startMs = Date.parse(rec.validFrom);
+    if (!Number.isNaN(startMs) && Date.now() < startMs) {
+      return false;
+    }
+  }
   if (rec.expiresAt) {
     const expMs = Date.parse(rec.expiresAt);
     if (!Number.isNaN(expMs) && expMs <= Date.now()) {
@@ -1354,6 +1430,29 @@ export async function startServer(customPort?: number) {
             return;
           }
 
+          const deviceBoundLicenses = allLicenses.filter(
+            (rec) =>
+              rec.status === 'active' &&
+              getNormalizedBoundDevices(rec).some((d) => d.deviceId === expectedDeviceId)
+          );
+          const scheduledRec = deviceBoundLicenses.find((rec) => {
+            if (!rec.validFrom) return false;
+            const startMs = Date.parse(rec.validFrom);
+            if (Number.isNaN(startMs) || Date.now() >= startMs) return false;
+            if (rec.expiresAt) {
+              const expMs = Date.parse(rec.expiresAt);
+              if (!Number.isNaN(expMs) && expMs <= Date.now()) return false;
+            }
+            return true;
+          });
+          const expiredRec = !scheduledRec
+            ? deviceBoundLicenses.find((rec) => {
+                if (!rec.expiresAt) return false;
+                const expMs = Date.parse(rec.expiresAt);
+                return !Number.isNaN(expMs) && expMs <= Date.now();
+              })
+            : undefined;
+
           const latestOrder = await getLatestOrderForDevice(expectedDeviceId);
           const cookies = parseCookies(req.headers.cookie);
           if (cookies[DEVICE_COOKIE_NAME]) {
@@ -1363,6 +1462,19 @@ export async function startServer(customPort?: number) {
           res.json({
             activated: false,
             latestOrderStatus: latestOrder ? latestOrder.status : null,
+            licenseValidityInfo: scheduledRec
+              ? {
+                  status: 'not_started' as const,
+                  validFrom: scheduledRec.validFrom,
+                  expiresAt: scheduledRec.expiresAt,
+                }
+              : expiredRec
+              ? {
+                  status: 'expired' as const,
+                  validFrom: expiredRec.validFrom,
+                  expiresAt: expiredRec.expiresAt,
+                }
+              : null,
           });
           return;
         }
@@ -1494,6 +1606,7 @@ export async function startServer(customPort?: number) {
               tokenVersion: 1,
               createdAt: new Date(check.payload.iat * 1000).toISOString(),
               activatedAt: now,
+              validFrom: null,
               expiresAt:
                 typeof check.payload.exp === 'number'
                   ? new Date(check.payload.exp * 1000).toISOString()
@@ -1547,6 +1660,16 @@ export async function startServer(customPort?: number) {
           }
           if (rec.status !== 'active') {
             return { ok: false as const, status: 403, error: 'Cette clé de licence a été révoquée par le vendeur.' };
+          }
+          if (rec.validFrom) {
+            const startMs = Date.parse(rec.validFrom);
+            if (!Number.isNaN(startMs) && Date.now() < startMs) {
+              return {
+                ok: false as const,
+                status: 403,
+                error: `Cette clé de licence ne sera active qu’à partir du ${new Date(rec.validFrom).toLocaleDateString('fr-FR')}.`,
+              };
+            }
           }
           if (rec.expiresAt) {
             const expMs = Date.parse(rec.expiresAt);
@@ -1844,6 +1967,8 @@ export async function startServer(customPort?: number) {
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
       customerName?: unknown;
       notes?: unknown;
+      validFrom?: unknown;
+      expiresAt?: unknown;
       expiresInDays?: unknown;
       maxDevices?: unknown;
       deviceId?: unknown;
@@ -1858,18 +1983,13 @@ export async function startServer(customPort?: number) {
       return;
     }
 
-    const maxDevices = 1;
-    let expiresAt: string | null = null;
-    if (
-      typeof body.expiresInDays === 'number' &&
-      Number.isFinite(body.expiresInDays) &&
-      body.expiresInDays >= 1 &&
-      body.expiresInDays <= 3650
-    ) {
-      expiresAt = new Date(
-        Date.now() + Math.round(body.expiresInDays) * 24 * 60 * 60 * 1000
-      ).toISOString();
+    const range = parseValidityRange(body);
+    if (!range.ok) {
+      res.status(400).json({ error: range.error });
+      return;
     }
+
+    const maxDevices = 1;
 
     try {
       const { plainKey, keyHash, keyMasked } = generateLicenseKeyPair();
@@ -1898,7 +2018,8 @@ export async function startServer(customPort?: number) {
         tokenVersion: 1,
         createdAt: now,
         activatedAt: rawDeviceId ? now : null,
-        expiresAt,
+        validFrom: range.validFrom,
+        expiresAt: range.expiresAt,
       };
 
       const saved = await insertLicense(record);
@@ -1982,6 +2103,50 @@ export async function startServer(customPort?: number) {
     }
   });
 
+  app.patch('/api/vendor/licenses/:id/validity', requireVendorAuth, licenseJsonParser, async (req, res) => {
+    const id = req.params.id;
+    if (!SAFE_ID_REGEX.test(id)) {
+      res.status(400).json({ error: 'Identifiant invalide.' });
+      return;
+    }
+
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
+      validFrom?: unknown;
+      expiresAt?: unknown;
+    };
+    const range = parseValidityRange(body);
+    if (!range.ok) {
+      res.status(400).json({ error: range.error });
+      return;
+    }
+
+    try {
+      const updated = await withLicenseLock(async () => {
+        const current = await getLicenseById(id);
+        if (!current) return null;
+        const candidate: StoredLicenseRecord = {
+          ...current,
+          validFrom: range.validFrom,
+          expiresAt: range.expiresAt,
+        };
+        const currentlyValid = isLicenseRecordCurrentlyValid(candidate);
+        return await updateLicense(id, {
+          validFrom: range.validFrom,
+          expiresAt: range.expiresAt,
+          tokenVersion: currentlyValid ? current.tokenVersion : current.tokenVersion + 1,
+        });
+      });
+      if (!updated) {
+        res.status(404).json({ error: 'Licence introuvable.' });
+        return;
+      }
+      res.json({ license: toPublicLicense(updated) });
+    } catch (err) {
+      console.error('PATCH /api/vendor/licenses/:id/validity failed:', err);
+      res.status(500).json({ error: 'Impossible de modifier la plage de dates de la licence.' });
+    }
+  });
+
   app.delete('/api/vendor/licenses/:id', requireVendorAuth, async (req, res) => {
     const id = req.params.id;
     if (!SAFE_ID_REGEX.test(id)) {
@@ -2025,7 +2190,7 @@ export async function startServer(customPort?: number) {
       const requestedDevices = 1;
 
       if (customerName.length < 2) {
-        res.status(400).json({ error: 'Veuillez saisir votre nom complet ou établissement.' });
+        res.status(400).json({ error: 'Veuillez saisir votre nom et prénom.' });
         return;
       }
       if (contact.length < 4) {
@@ -2089,9 +2254,17 @@ export async function startServer(customPort?: number) {
     }
 
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
+      validFrom?: unknown;
+      expiresAt?: unknown;
       expiresInDays?: unknown;
       maxDevices?: unknown;
     };
+
+    const range = parseValidityRange(body);
+    if (!range.ok) {
+      res.status(400).json({ error: range.error });
+      return;
+    }
 
     try {
       const result = await withLicenseLock(async () => {
@@ -2101,18 +2274,6 @@ export async function startServer(customPort?: number) {
         }
 
         const maxDevices = 1;
-
-        let expiresAt: string | null = null;
-        if (
-          typeof body.expiresInDays === 'number' &&
-          Number.isFinite(body.expiresInDays) &&
-          body.expiresInDays >= 1 &&
-          body.expiresInDays <= 3650
-        ) {
-          expiresAt = new Date(
-            Date.now() + Math.round(body.expiresInDays) * 24 * 60 * 60 * 1000
-          ).toISOString();
-        }
 
         const { plainKey, keyHash, keyMasked } = generateLicenseKeyPair();
         const now = new Date().toISOString();
@@ -2140,7 +2301,8 @@ export async function startServer(customPort?: number) {
           tokenVersion: 1,
           createdAt: now,
           activatedAt: now,
-          expiresAt,
+          validFrom: range.validFrom,
+          expiresAt: range.expiresAt,
         });
 
         const updatedOrder = await updateOrder(id, {

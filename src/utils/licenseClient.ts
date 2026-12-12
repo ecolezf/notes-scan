@@ -255,6 +255,7 @@ export async function checkLicenseStatus(): Promise<DeviceLicenseSession> {
                     (res.payload?.iat || Date.now() / 1000) * 1000
                   ).toISOString(),
                   activatedAt: new Date().toISOString(),
+                  validFrom: null,
                   expiresAt: res.payload?.exp
                     ? new Date(res.payload.exp * 1000).toISOString()
                     : null,
@@ -362,6 +363,7 @@ export async function activateLicenseKey(licenseKey: string): Promise<DeviceLice
         boundDeviceLabel: deviceLabel,
         createdAt: new Date((verified.payload?.iat || Date.now() / 1000) * 1000).toISOString(),
         activatedAt: new Date().toISOString(),
+        validFrom: null,
         expiresAt: verified.payload?.exp ? new Date(verified.payload.exp * 1000).toISOString() : null,
       },
     };
@@ -498,6 +500,8 @@ export async function fetchVendorLicenses(): Promise<PublicLicenseInfo[]> {
 export async function createVendorLicense(params: {
   customerName: string;
   notes?: string;
+  validFrom?: string | null;
+  expiresAt?: string | null;
   expiresInDays?: number | null;
   maxDevices?: number;
   deviceId?: string;
@@ -573,6 +577,32 @@ export async function setVendorLicenseStatus(
   return payload.license;
 }
 
+export async function updateVendorLicenseValidity(
+  id: string,
+  params: { validFrom: string | null; expiresAt: string | null }
+): Promise<PublicLicenseInfo> {
+  const res = await fetch(
+    getApiUrl(`/api/vendor/licenses/${encodeURIComponent(id)}/validity`),
+    {
+      method: 'PATCH',
+      headers: await getVendorAuthHeaders(true),
+      body: JSON.stringify(params),
+    }
+  );
+  const payload = (await res.json().catch(() => ({}))) as {
+    license?: PublicLicenseInfo;
+    error?: string;
+  };
+  if (res.status === 401) {
+    vendorBearerToken = null;
+    throw new Error('SESSION_EXPIRED');
+  }
+  if (!res.ok || !payload.license) {
+    throw new Error(payload.error || 'Impossible de modifier la plage de dates.');
+  }
+  return payload.license;
+}
+
 export async function deleteVendorLicense(id: string): Promise<void> {
   const res = await fetch(getApiUrl(`/api/vendor/licenses/${encodeURIComponent(id)}`), {
     method: 'DELETE',
@@ -639,7 +669,12 @@ export async function fetchVendorOrders(): Promise<LicenseOrder[]> {
 
 export async function approveVendorOrder(
   orderId: string,
-  options?: { expiresInDays?: number | null; maxDevices?: number }
+  options?: {
+    validFrom?: string | null;
+    expiresAt?: string | null;
+    expiresInDays?: number | null;
+    maxDevices?: number;
+  }
 ): Promise<{ order: LicenseOrder; license: PublicLicenseInfo; plainKey: string }> {
   const res = await fetch(
     getApiUrl(`/api/vendor/orders/${encodeURIComponent(orderId)}/approve`),

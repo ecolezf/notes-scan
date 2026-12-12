@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS licenses (
   token_version INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,
   activated_at TEXT,
+  valid_from TEXT,
   expires_at TEXT
 );
 

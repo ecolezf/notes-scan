@@ -19,6 +19,7 @@ export interface PublicLicenseInfo {
   boundDeviceLabel: string | null;
   createdAt: string;
   activatedAt: string | null;
+  validFrom: string | null;
   expiresAt: string | null;
 }
 
@@ -37,11 +38,18 @@ export interface LicenseOrder {
   issuedKeyMasked: string | null;
 }
 
+export interface LicenseValidityHint {
+  status: 'not_started' | 'expired';
+  validFrom: string | null;
+  expiresAt: string | null;
+}
+
 export interface DeviceLicenseSession {
   activated: boolean;
   token?: string;
   license?: PublicLicenseInfo;
   latestOrderStatus?: LicenseOrderStatus | null;
+  licenseValidityInfo?: LicenseValidityHint | null;
 }
 
 export interface VendorStatusResponse {

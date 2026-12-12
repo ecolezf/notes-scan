@@ -19,6 +19,7 @@ export interface StoredLicenseRecord {
   tokenVersion: number;
   createdAt: string;
   activatedAt: string | null;
+  validFrom: string | null;
   expiresAt: string | null;
 }
 
@@ -48,6 +49,7 @@ function mapLicenseRow(row: typeof licenses.$inferSelect): StoredLicenseRecord {
     tokenVersion: row.tokenVersion,
     createdAt: row.createdAt,
     activatedAt: row.activatedAt ?? null,
+    validFrom: row.validFrom ?? null,
     expiresAt: row.expiresAt ?? null,
   };
 }
@@ -203,6 +205,7 @@ export async function insertLicense(record: StoredLicenseRecord): Promise<Stored
         tokenVersion: record.tokenVersion,
         createdAt: record.createdAt,
         activatedAt: record.activatedAt,
+        validFrom: record.validFrom,
         expiresAt: record.expiresAt,
       })
       .returning();
@@ -233,6 +236,7 @@ export async function updateLicense(
         ...(patch.boundDeviceLabel !== undefined ? { boundDeviceLabel: patch.boundDeviceLabel } : {}),
         ...(patch.tokenVersion !== undefined ? { tokenVersion: patch.tokenVersion } : {}),
         ...(patch.activatedAt !== undefined ? { activatedAt: patch.activatedAt } : {}),
+        ...(patch.validFrom !== undefined ? { validFrom: patch.validFrom } : {}),
         ...(patch.expiresAt !== undefined ? { expiresAt: patch.expiresAt } : {}),
       })
       .where(eq(licenses.id, id))

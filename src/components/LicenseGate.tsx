@@ -19,7 +19,12 @@ import {
   Sun,
 } from 'lucide-react';
 import type { Lang } from '../i18n/translations.ts';
-import type { DeviceLicenseSession, LicenseOrder, LicenseOrderStatus } from '../types/license.ts';
+import type {
+  DeviceLicenseSession,
+  LicenseOrder,
+  LicenseOrderStatus,
+  LicenseValidityHint,
+} from '../types/license.ts';
 import { GuideVideoModal } from './GuideVideoModal.tsx';
 import { PromoVideoModal } from './PromoVideoModal.tsx';
 import {
@@ -67,6 +72,7 @@ export const LicenseGate: React.FC<LicenseGateProps> = ({
   const [orderNotes, setOrderNotes] = useState('');
   const [submittedOrder, setSubmittedOrder] = useState<LicenseOrder | null>(null);
   const [latestOrderStatus, setLatestOrderStatus] = useState<LicenseOrderStatus | null>(null);
+  const [licenseValidityInfo, setLicenseValidityInfo] = useState<LicenseValidityHint | null>(null);
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const [isPromoVideoModalOpen, setIsPromoVideoModalOpen] = useState(false);
@@ -100,6 +106,9 @@ export const LicenseGate: React.FC<LicenseGateProps> = ({
       }
       if (session.latestOrderStatus !== undefined) {
         setLatestOrderStatus(session.latestOrderStatus ?? null);
+      }
+      if (session.licenseValidityInfo !== undefined) {
+        setLicenseValidityInfo(session.licenseValidityInfo ?? null);
       }
     } catch {
       // ignore transient network errors during background polling
@@ -179,8 +188,10 @@ export const LicenseGate: React.FC<LicenseGateProps> = ({
     if (orderName.trim().length < 2) {
       setError(
         isAr
-          ? 'يرجى إدخال اسمك الكامل أو اسم المؤسسة.'
-          : 'Veuillez saisir votre nom complet ou établissement.'
+          ? 'يرجى إدخال الاسم واللقب.'
+          : isEn
+          ? 'Please enter your first and last name.'
+          : 'Veuillez saisir votre nom et prénom.'
       );
       return;
     }
@@ -420,6 +431,24 @@ export const LicenseGate: React.FC<LicenseGateProps> = ({
             </button>
           </div>
 
+          {licenseValidityInfo && (
+            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+              {licenseValidityInfo.status === 'not_started' && licenseValidityInfo.validFrom
+                ? isAr
+                  ? `تم إعداد ترخيصك وهو مجدول ليبدأ العمل تلقائياً من ${new Date(licenseValidityInfo.validFrom).toLocaleDateString('ar-DZ')}${licenseValidityInfo.expiresAt ? ` إلى ${new Date(licenseValidityInfo.expiresAt).toLocaleDateString('ar-DZ')}` : ''}.`
+                  : isEn
+                  ? `Your license is ready and scheduled to activate automatically from ${new Date(licenseValidityInfo.validFrom).toLocaleDateString('en-GB')}${licenseValidityInfo.expiresAt ? ` to ${new Date(licenseValidityInfo.expiresAt).toLocaleDateString('en-GB')}` : ''}.`
+                  : `Votre licence est prête et s’ouvrira automatiquement à partir du ${new Date(licenseValidityInfo.validFrom).toLocaleDateString('fr-FR')}${licenseValidityInfo.expiresAt ? ` jusqu’au ${new Date(licenseValidityInfo.expiresAt).toLocaleDateString('fr-FR')}` : ''}.`
+                : licenseValidityInfo.expiresAt
+                ? isAr
+                  ? `انتهت صلاحية اشتراكك في ${new Date(licenseValidityInfo.expiresAt).toLocaleDateString('ar-DZ')}. يرجى التواصل مع البائع للتجديد.`
+                  : isEn
+                  ? `Your subscription expired on ${new Date(licenseValidityInfo.expiresAt).toLocaleDateString('en-GB')}. Please contact the vendor to renew.`
+                  : `Votre abonnement a expiré le ${new Date(licenseValidityInfo.expiresAt).toLocaleDateString('fr-FR')}. Contactez le vendeur pour le renouveler.`
+                : null}
+            </div>
+          )}
+
           {error && (
             <div
               role="alert"
@@ -538,7 +567,7 @@ export const LicenseGate: React.FC<LicenseGateProps> = ({
                     htmlFor="order-name-input"
                     className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
                   >
-                    {isAr ? 'الاسم الكامل / المؤسسة *' : 'Nom complet ou Établissement *'}
+                    {isAr ? 'الاسم واللقب *' : isEn ? 'First & Last Name *' : 'Nom et Prénom *'}
                   </label>
                   <input
                     id="order-name-input"
@@ -546,7 +575,13 @@ export const LicenseGate: React.FC<LicenseGateProps> = ({
                     required
                     value={orderName}
                     onChange={(e) => setOrderName(e.target.value)}
-                    placeholder={isAr ? 'مثال: الأستاذ أحمد / ثانوية النور' : 'Ex : Prof. Karim / Lycée El-Feth'}
+                    placeholder={
+                      isAr
+                        ? 'مثال: أحمد بن علي'
+                        : isEn
+                        ? 'e.g. Karim Benali'
+                        : 'Ex : Karim Benali'
+                    }
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
                   />
                 </div>
@@ -569,15 +604,27 @@ export const LicenseGate: React.FC<LicenseGateProps> = ({
                   />
                 </div>
 
-                <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-emerald-800 dark:text-emerald-300">
-                  <Smartphone className="w-4 h-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-                  <span className="font-medium">
-                    {isAr
-                      ? 'كل اشتراك صالح لجهاز واحد فقط (يُربط تلقائياً بهذا الجهاز).'
-                      : isEn
-                      ? 'Each subscription is valid for 1 device only (automatically linked to this device).'
-                      : 'Tout abonnement est valable pour 1 seul appareil (lié automatiquement à cet appareil).'}
-                  </span>
+                <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 px-3.5 py-2.5 space-y-1 text-xs text-emerald-800 dark:text-emerald-300">
+                  <div className="flex items-center gap-2 font-bold text-emerald-900 dark:text-emerald-200">
+                    <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                    <span>
+                      {isAr
+                        ? 'هذه الرخصة صالحة لفصل دراسي واحد فقط مقابل 1000 دج'
+                        : isEn
+                        ? 'This license is valid for 1 trimester only for 1,000 DA'
+                        : 'Cette licence est valable uniquement pour un trimestre pour 1 000 DA'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] font-medium opacity-90">
+                    <Smartphone className="w-3.5 h-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                    <span>
+                      {isAr
+                        ? 'صالح لجهاز واحد فقط (يُربط تلقائياً بهذا الجهاز).'
+                        : isEn
+                        ? 'Valid for 1 device only (automatically linked to this device).'
+                        : 'Valable pour 1 seul appareil (lié automatiquement à cet appareil).'}
+                    </span>
+                  </div>
                 </div>
 
                 <div>

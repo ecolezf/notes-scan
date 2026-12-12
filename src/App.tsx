@@ -79,7 +79,7 @@ function getInitialLang(): Lang {
   } catch {
     // ignore storage errors
   }
-  return 'fr';
+  return 'ar';
 }
 
 function getInitialTheme(): Theme {

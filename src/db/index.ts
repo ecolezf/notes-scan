@@ -138,6 +138,7 @@ CREATE TABLE IF NOT EXISTS licenses (
   token_version INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,
   activated_at TEXT,
+  valid_from TEXT,
   expires_at TEXT
 );
 
@@ -193,6 +194,13 @@ export async function ensureDatabaseTables(): Promise<void> {
       const allPresent = REQUIRED_TABLES.every((t) => existing.has(t));
       if (!allPresent) {
         await pool.query(INIT_TABLES_SQL);
+      } else {
+        const colRes = await pool.query<{ column_name: string }>(
+          `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'licenses' AND column_name = 'valid_from'`
+        );
+        if (colRes.rows.length === 0) {
+          await pool.query(`ALTER TABLE licenses ADD COLUMN IF NOT EXISTS valid_from TEXT`);
+        }
       }
     })().catch((err) => {
       global._dbTablesReadyPromise = undefined;
