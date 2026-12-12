@@ -413,8 +413,8 @@ export const LicenseGate: React.FC<LicenseGateProps> = ({
               <div className="min-w-0">
                 <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                   {isAr
-                    ? `معرّف جهازك (يُرسل تلقائياً · ${deviceLabel})`
-                    : `Votre appareil (${deviceLabel})`}
+                    ? `معرّف متصفحك وجهازك (يُرسل تلقائياً · ${deviceLabel})`
+                    : `Votre navigateur & appareil (${deviceLabel})`}
                 </div>
                 <code className="block text-xs font-mono text-slate-800 dark:text-slate-200 truncate">
                   {deviceId}
@@ -490,8 +490,8 @@ export const LicenseGate: React.FC<LicenseGateProps> = ({
                     </h2>
                     <p className="text-xs text-emerald-800/90 dark:text-emerald-300 leading-relaxed">
                       {isAr
-                        ? 'تم إرسال معرّف جهازك تلقائياً إلى البائع. بمجرد قيام البائع بتفعيل الطلب، سيفتح التطبيق تلقائياً على هذا الجهاز.'
-                        : 'L’identifiant de votre appareil a été transmis automatiquement au vendeur. Dès qu’il active votre licence, l’application démarrera automatiquement ici.'}
+                        ? 'تم إرسال معرّف متصفحك تلقائياً إلى البائع. بمجرد قيام البائع بتفعيل الطلب، سيفتح التطبيق تلقائياً على هذا المتصفح.'
+                        : 'L’identifiant de votre navigateur a été transmis automatiquement au vendeur. Dès qu’il valide votre licence, l’application s’ouvrira automatiquement sur ce navigateur.'}
                     </p>
                   </div>
 
@@ -604,7 +604,7 @@ export const LicenseGate: React.FC<LicenseGateProps> = ({
                   />
                 </div>
 
-                <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 px-3.5 py-2.5 space-y-1 text-xs text-emerald-800 dark:text-emerald-300">
+                <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 px-3.5 py-3 space-y-2 text-xs text-emerald-800 dark:text-emerald-300">
                   <div className="flex items-center gap-2 font-bold text-emerald-900 dark:text-emerald-200">
                     <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
                     <span>
@@ -615,16 +615,23 @@ export const LicenseGate: React.FC<LicenseGateProps> = ({
                         : 'Cette licence est valable uniquement pour un trimestre pour 1 000 DA'}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 text-[11px] font-medium opacity-90">
-                    <Smartphone className="w-3.5 h-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                  <div className="flex items-center gap-2 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                    <Globe className="w-3.5 h-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
                     <span>
                       {isAr
-                        ? 'صالح لجهاز واحد فقط (يُربط تلقائياً بهذا الجهاز).'
+                        ? 'الرخصة صالحة لمتصفح واحد فقط (تُربط تلقائياً بهذا المتصفح).'
                         : isEn
-                        ? 'Valid for 1 device only (automatically linked to this device).'
-                        : 'Valable pour 1 seul appareil (lié automatiquement à cet appareil).'}
+                        ? 'License is valid for 1 browser only (automatically bound to this browser).'
+                        : 'Licence valable pour 1 seul navigateur (liée automatiquement à ce navigateur).'}
                     </span>
                   </div>
+                  <p className="text-[10px] text-emerald-700/90 dark:text-emerald-400/90 leading-normal ps-5 border-t border-emerald-200/60 dark:border-emerald-800/40 pt-1.5">
+                    {isAr
+                      ? 'تنبيه: الرخصة تُحفظ داخل هذا المتصفح بالتحديد. فتح التطبيق من متصفح آخر أو في نافذة تصفح متخفٍ سيتطلب تفعيلاً جديداً.'
+                      : isEn
+                      ? 'Important: The license is stored inside this specific browser. Opening the app in another browser or incognito window will require re-activation.'
+                      : 'Important : La licence est enregistrée sur ce navigateur précis. Ouvrir l’application dans un autre navigateur ou en navigation privée demandera une nouvelle activation.'}
+                  </p>
                 </div>
 
                 <div>
