@@ -104,8 +104,11 @@ export const createPool = () => {
     }
 
     global._postgresPool.on('error', (err) => {
-      console.error('Unexpected error on idle SQL pool client:', err);
-      // Reset pool on fatal connection loss so next request reconnects fresh
+      // Benign remote database idle timeouts / connection termination (e.g. Supabase or Render scaling)
+      const msg = err && typeof err.message === 'string' ? err.message : '';
+      if (!msg.includes('Connection terminated unexpectedly') && !msg.includes('terminating connection')) {
+        console.error('Unexpected error on idle SQL pool client:', err);
+      }
       global._postgresPool = undefined;
     });
   }

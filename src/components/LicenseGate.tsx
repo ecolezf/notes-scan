@@ -247,9 +247,9 @@ export const LicenseGate: React.FC<LicenseGateProps> = ({
     >
       <div
         aria-hidden="true"
-        className="h-[3px] w-full bg-gradient-to-r from-emerald-700 via-teal-500 to-emerald-600"
+        className="sticky top-0 z-50 h-[3px] w-full bg-gradient-to-r from-emerald-700 via-teal-500 to-emerald-600"
       />
-      <header className="px-4 sm:px-6 h-16 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur">
+      <header className="sticky top-[3px] z-40 px-4 sm:px-6 h-16 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur">
         <div
           onClick={handleSecretLogoTap}
           className="flex items-center gap-2.5 font-bold text-lg tracking-tight select-none"
@@ -726,7 +726,7 @@ export const LicenseGate: React.FC<LicenseGateProps> = ({
         </div>
       </main>
 
-      <footer className="py-4 px-6 text-center text-xs text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-slate-900/50">
+      <footer className="sticky bottom-0 z-30 py-4 px-6 text-center text-xs text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur">
         <p>© {new Date().getFullYear()} SmartRelevéScan — Tous droits réservés.</p>
       </footer>
 
