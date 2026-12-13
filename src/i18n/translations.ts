@@ -1117,7 +1117,7 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       guide: 'Aide',
     },
     footer: {
-      copyright: (year) => `© ${year} SmartRelevéScan. Tous droits réservés.`,
+      copyright: (year) => `© ${year} SmartRelevéScan`,
       tagline: 'Numérisation intelligente de relevés de notes manuscrits vers Excel.',
       promoBtn: 'Publicité (FR / EN / AR)',
       promoModalTitle: 'Aperçu de la publicité (FR / EN / AR)',
@@ -1793,7 +1793,7 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       guide: 'مساعدة',
     },
     footer: {
-      copyright: (year) => `© ${year} ماسح النقط الذكي (SmartRelevéScan). جميع الحقوق محفوظة.`,
+      copyright: (year) => `© ${year} ماسح النقط الذكي (SmartRelevéScan)`,
       tagline: 'الرقمنة الذكية لكشوف النقاط المكتوبة بخط اليد إلى Excel.',
       promoBtn: 'إعلان التطبيق (FR / EN / AR)',
       promoModalTitle: 'معاينة الإعلان الترويجي (FR / EN / AR)',
