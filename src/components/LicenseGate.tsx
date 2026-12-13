@@ -734,7 +734,7 @@ export const LicenseGate: React.FC<LicenseGateProps> = ({
       </main>
 
       <footer className="sticky bottom-0 z-30 py-4 px-6 text-center text-xs text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur">
-        <p>© {new Date().getFullYear()} SmartRelevéScan — Tous droits réservés.</p>
+        <p>© {new Date().getFullYear()} SmartRelevéScan</p>
       </footer>
 
       <GuideVideoModal

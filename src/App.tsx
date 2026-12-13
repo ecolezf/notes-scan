@@ -10,7 +10,6 @@ import { GuideSection } from './components/GuideSection.tsx';
 import { HistoryPanel } from './components/HistoryPanel.tsx';
 import { PromoPreviewModal } from './components/PromoPreviewModal.tsx';
 import { LicenseGate } from './components/LicenseGate.tsx';
-import { VendorLicenseModal } from './components/VendorLicenseModal.tsx';
 import { TRANSLATIONS, type Lang } from './i18n/translations.ts';
 import {
   autoSuggestCrossSheetMappings,
@@ -116,12 +115,10 @@ export default function App() {
 
   const [isPromoModalOpen, setIsPromoModalOpen] = useState(false);
 
-  const [isLicenseChecking, setIsLicenseChecking] = useState(true);
+  const [isLicenseChecking, setIsLicenseChecking] = useState(false);
   const [licenseSession, setLicenseSession] = useState<DeviceLicenseSession>({
-    activated: false,
+    activated: true,
   });
-  const [isVendorModalOpen, setIsVendorModalOpen] = useState(false);
-  const [prefilledLicenseKey, setPrefilledLicenseKey] = useState('');
 
   const t = TRANSLATIONS[lang];
 
@@ -139,17 +136,9 @@ export default function App() {
   }, [t.history.loadErr]);
 
   const refreshLicenseSession = useCallback(async () => {
-    try {
-      const session = await checkLicenseStatus();
-      setLicenseSession(session);
-      if (session.activated) {
-        loadHistory();
-      }
-    } catch {
-      setLicenseSession({ activated: false });
-    } finally {
-      setIsLicenseChecking(false);
-    }
+    setLicenseSession({ activated: true });
+    setIsLicenseChecking(false);
+    void loadHistory();
   }, [loadHistory]);
 
   const clearWorkspaceState = useCallback(() => {
@@ -172,14 +161,12 @@ export default function App() {
   }, []);
 
   const handleDisconnectLicense = useCallback(async () => {
-    await deactivateLocalSession();
-    setLicenseSession({ activated: false });
     clearWorkspaceState();
   }, [clearWorkspaceState]);
 
   useEffect(() => {
-    void refreshLicenseSession();
-  }, [refreshLicenseSession]);
+    void loadHistory();
+  }, [loadHistory]);
 
   useEffect(() => {
     setOnLicenseInvalidated(() => {
@@ -187,33 +174,11 @@ export default function App() {
       clearWorkspaceState();
     });
 
-    try {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('vendor') === '1' || window.location.hash === '#vendor') {
-        setIsVendorModalOpen(true);
-        params.delete('vendor');
-        const nextSearch = params.toString();
-        const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`;
-        window.history.replaceState({}, '', cleanUrl);
-      }
-    } catch {
-      // ignore URL parsing errors
-    }
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'v') {
-        e.preventDefault();
-        setIsVendorModalOpen(true);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
       setOnLicenseInvalidated(null);
       clearMemoryLicenseToken();
     };
-  }, []);
+  }, [clearWorkspaceState]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -850,51 +815,6 @@ export default function App() {
     setErrorMessage(null);
   }, [lang, loadedTemplate, templateMapping]);
 
-  if (isLicenseChecking) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 rounded-full border-2 border-emerald-700 border-t-transparent animate-spin" />
-          <p className="text-sm font-medium">
-            {lang === 'ar'
-              ? 'جارٍ التحقق من الترخيص...'
-              : lang === 'en'
-              ? 'Verifying your license...'
-              : 'Vérification de la licence...'}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!licenseSession.activated) {
-    return (
-      <>
-        <LicenseGate
-          lang={lang}
-          onChangeLang={setLang}
-          theme={theme}
-          onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-          prefilledKey={prefilledLicenseKey}
-          onPrefilledKeyChange={setPrefilledLicenseKey}
-          onActivated={(session) => {
-            setLicenseSession(session);
-            setPrefilledLicenseKey('');
-            loadHistory();
-          }}
-          onOpenVendorConsole={() => setIsVendorModalOpen(true)}
-        />
-        <VendorLicenseModal
-          isOpen={isVendorModalOpen}
-          lang={lang}
-          onClose={() => setIsVendorModalOpen(false)}
-          onUseGeneratedKey={(plainKey) => setPrefilledLicenseKey(plainKey)}
-          onLicenseMutated={refreshLicenseSession}
-        />
-      </>
-    );
-  }
-
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors">
       <TopBar
@@ -910,7 +830,6 @@ export default function App() {
         historyCount={historyRecords.length}
         onGoToInjection={() => setActiveTab('injection')}
         onGoToCapture={() => setActiveTab('capture')}
-        onOpenVendorConsole={() => setIsVendorModalOpen(true)}
         licenseLabel={
           licenseSession.license?.customerName ||
           licenseSession.license?.keyMasked ||
@@ -1124,13 +1043,6 @@ export default function App() {
         isOpen={isPromoModalOpen}
         lang={lang}
         onClose={() => setIsPromoModalOpen(false)}
-      />
-
-      <VendorLicenseModal
-        isOpen={isVendorModalOpen}
-        lang={lang}
-        onClose={() => setIsVendorModalOpen(false)}
-        onLicenseMutated={refreshLicenseSession}
       />
 
       <OfflineBanner lang={lang} />

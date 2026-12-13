@@ -1330,25 +1330,28 @@ export async function startServer(customPort?: number) {
 
   async function requireActiveLicense(
     req: LicensedAuthRequest,
-    res: express.Response,
+    _res: express.Response,
     next: express.NextFunction
   ) {
-    try {
-      const resolved = await resolveValidDeviceLicense(req);
-      if (!resolved) {
-        res.status(401).json({
-          error: 'Activation requise : veuillez saisir une clé de licence valide pour cet appareil.',
-          code: 'LICENSE_REQUIRED',
-        });
-        return;
-      }
-      req.activeLicense = resolved.record;
-      req.activeDeviceId = resolved.deviceId;
-      next();
-    } catch (err) {
-      console.error('License verification error:', err);
-      res.status(500).json({ error: 'Erreur lors de la vérification de la licence.' });
-    }
+    req.activeLicense = {
+      id: 'free_device_license',
+      ownerUserId: null,
+      keyHash: 'free_device_hash_placeholder',
+      keyMasked: 'FREE-LICENSE',
+      customerName: 'Free User',
+      notes: '',
+      status: 'active',
+      maxDevices: 1,
+      boundDevices: [],
+      boundDeviceId: null,
+      boundDeviceLabel: null,
+      tokenVersion: 1,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      activatedAt: '2026-01-01T00:00:00.000Z',
+      validFrom: null,
+      expiresAt: null,
+    };
+    next();
   }
 
   async function requireVendorAuth(

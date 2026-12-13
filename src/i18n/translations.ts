@@ -527,7 +527,7 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       guide: 'Help',
     },
     footer: {
-      copyright: (year) => `© ${year} SmartRelevéScan. All rights reserved.`,
+      copyright: (year) => `© ${year} SmartRelevéScan`,
       tagline: 'Intelligent digitization of handwritten grade sheets to Excel.',
       promoBtn: 'Presentation (FR / EN / AR)',
       promoModalTitle: 'Presentation Preview (FR / EN / AR)',

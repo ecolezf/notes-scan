@@ -35,7 +35,6 @@ interface TopBarProps {
   historyCount: number;
   onGoToInjection: () => void;
   onGoToCapture: () => void;
-  onOpenVendorConsole?: () => void;
   licenseLabel?: string | null;
   licenseMasked?: string | null;
   onDisconnectLicense?: () => void | Promise<void>;
@@ -54,29 +53,15 @@ export const TopBar: React.FC<TopBarProps> = ({
   historyCount,
   onGoToInjection,
   onGoToCapture,
-  onOpenVendorConsole,
   licenseLabel,
   licenseMasked,
   onDisconnectLicense,
 }) => {
   const t = TRANSLATIONS[lang];
   const isDark = theme === 'dark';
-  const tapCountRef = useRef(0);
-  const tapTimerRef = useRef<number | null>(null);
 
   const handleBrandClick = () => {
     onSelectTab(hasData ? 'tableau' : 'capture');
-    if (!onOpenVendorConsole) return;
-    tapCountRef.current += 1;
-    if (tapTimerRef.current) window.clearTimeout(tapTimerRef.current);
-    if (tapCountRef.current >= 5) {
-      tapCountRef.current = 0;
-      onOpenVendorConsole();
-      return;
-    }
-    tapTimerRef.current = window.setTimeout(() => {
-      tapCountRef.current = 0;
-    }, 2500);
   };
 
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);

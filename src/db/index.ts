@@ -187,6 +187,10 @@ CREATE TABLE IF NOT EXISTS scan_histories (
 CREATE INDEX IF NOT EXISTS idx_licenses_status ON licenses(status);
 CREATE INDEX IF NOT EXISTS idx_license_orders_status ON license_orders(status);
 CREATE INDEX IF NOT EXISTS idx_scan_histories_license_id ON scan_histories(license_id);
+
+INSERT INTO licenses (id, key_hash, key_masked, customer_name, status, max_devices, created_at)
+VALUES ('free_device_license', 'free_device_hash_placeholder', 'FREE-LICENSE', 'Free User', 'active', 1, '2026-01-01T00:00:00.000Z')
+ON CONFLICT (id) DO NOTHING;
 `;
 
 const REQUIRED_TABLES = [
